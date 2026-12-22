@@ -16,7 +16,7 @@ use windows::Win32::System::Com::StructuredStorage::{PROPVARIANT, PROPVARIANT_0,
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, IPersistFile};
 use windows::Win32::System::Variant::VT_LPWSTR;
 use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
-use windows::Win32::UI::Shell::{FOLDERID_Programs, IShellLinkW, KF_FLAG_CREATE, KF_FLAG_DEFAULT, SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify, SHGetKnownFolderPath, SHStrDupW, ShellLink};
+use windows::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_Programs, IShellLinkW, KF_FLAG_CREATE, KF_FLAG_DEFAULT, SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify, SHGetKnownFolderPath, SHStrDupW, ShellLink};
 use windows::Win32::UI::WindowsAndMessaging::{HWND_BROADCAST, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_SETTINGCHANGE};
 use windows::core::{GUID, HSTRING, Interface, w};
 use windows_registry::CURRENT_USER;
@@ -116,6 +116,11 @@ fn start_menu_dirs(create: bool) -> Vec<PathBuf> {
     start_menu_candidates(known_folder(&FOLDERID_Programs, create), non_empty_env("APPDATA"), non_empty_env("USERPROFILE"))
 }
 
+/// The user's Desktop folder: a shortcut here gives an obvious launch entry after install.
+fn desktop_dirs(create: bool) -> Vec<PathBuf> {
+    known_folder(&FOLDERID_Desktop, create).into_iter().collect()
+}
+
 /// Tries each candidate Start menu folder in order, creating missing directories on disk, until
 /// one shortcut succeeds.
 fn install_shortcut_in(dirs: &[PathBuf], mut create_link: impl FnMut(&Path) -> Result<(), String>) -> Result<PathBuf, String> {
@@ -161,6 +166,11 @@ pub fn register(root: &Path) -> Result<(), String> {
     let dirs = start_menu_dirs(true);
     if let Err(e) = install_shortcut_in(&dirs, |link| make_shortcut(link, &exe, root)) {
         crate::install::log(&format!("Start menu shortcut skipped: {e}"));
+    }
+    // A Desktop shortcut, so the app is easy to find and launch after installing.
+    let desktop = desktop_dirs(true);
+    if let Err(e) = install_shortcut_in(&desktop, |link| make_shortcut(link, &exe, root)) {
+        crate::install::log(&format!("Desktop shortcut skipped: {e}"));
     }
     let r = |e: windows::core::Error| e.message();
     let key = CURRENT_USER.create(uninstall_key()).map_err(r)?;
@@ -216,6 +226,9 @@ pub fn unregister(root: &Path) -> Vec<String> {
     let gone = |r: windows::core::Result<()>| r.or_else(|e| if e.code().0 as u32 == 0x8007_0002 { Ok(()) } else { Err(e.message()) });
     for e in remove_shortcuts_in(&start_menu_dirs(false)) {
         note("Start menu", Err(e));
+    }
+    for e in remove_shortcuts_in(&desktop_dirs(false)) {
+        note("Desktop", Err(e));
     }
     note("Apps & features", gone(CURRENT_USER.remove_tree(uninstall_key())));
     note("PATH", remove_from_path(&root.join("bin")).map_err(|e| e.message()));
