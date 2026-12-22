@@ -1,0 +1,46 @@
+name: TMP icon gen
+on:
+  push:
+    branches: [dev]
+permissions:
+  contents: write
+jobs:
+  icons:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Install Pillow
+        run: pip install Pillow
+      - name: Generate icons
+        run: |
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          src = Image.open('apps/desktop/assets/icon/_new_logo_source.png').convert('RGBA')
+          pngdir = Path('apps/desktop/assets/icon/png')
+          sizes = [16,20,24,32,36,48,64,128,192,256,512,1024]
+          # crop to square (source is square) then resize
+          w,h = src.size
+          s = min(w,h)
+          src = src.crop(((w-s)//2,(h-s)//2,(w-s)//2+s,(h-s)//2+s))
+          for n in sizes:
+              src.resize((n,n), Image.LANCZOS).save(pngdir/f'icon-{n}.png')
+          # apple touch + maskable (pad with blue background)
+          src.resize((180,180), Image.LANCZOS).save(pngdir/'apple-touch-icon.png')
+          for n in [192,512]:
+              src.resize((n,n), Image.LANCZOS).save(pngdir/f'icon-maskable-{n}.png')
+          # ICO with multiple sizes
+          ico_sizes = [(s,s) for s in [16,24,32,48,64,128,256]]
+          src.save('apps/desktop/assets/icon/icon.ico', sizes=ico_sizes)
+          # dmg icon source
+          src.resize((256,256), Image.LANCZOS).save('apps/desktop/assets/icon/png/icon-256.png')
+          print('icons generated')
+          PY
+      - name: Commit icons
+        run: |
+          git config user.name "workbuddy"
+          git config user.email "workbuddy@local"
+          git add apps/desktop/assets/icon/png apps/desktop/assets/icon/icon.ico
+          git diff --cached --quiet && echo "no icon changes" || { git commit -m "assets: regenerate all app icons from new Jianji PDF logo"; git push; }
