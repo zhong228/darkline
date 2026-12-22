@@ -111,9 +111,6 @@ pub fn floating(s: &App, k: &Kit, layer: &mut Vec<El>) {
             .on_press(|s: &mut App, _tx: &mut Tx| apply_picked(s)).build(k).key("scan-float-apply"));
     let body = col().key("scan-float-body").gap(8.0).w(260.0)
         .child(text).child(row().gap(6.0).child(font).child(size)).child(actions);
-    if let Some(note) = &st.note {
-        let _ = row();
-    }
     let _ = Popover::new("scan-edit-float")
         .label(t::scan_edit_title())
         .trigger(el())
