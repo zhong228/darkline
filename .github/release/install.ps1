@@ -1,5 +1,5 @@
 # Installs @NAME@ on Windows: the desktop app and its CLI, @CLI@, with the release's per-user
-# installer (no administrator), from Anomaly's release service.
+# installer (no administrator), from 简记PDF's release service.
 #
 #   irm @SERVICE@/cli/stable/install-ps1 | iex
 #   & ([scriptblock]::Create((irm @SERVICE@/cli/stable/install-ps1))) -Uninstall

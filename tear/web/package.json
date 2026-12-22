@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@anomaly/tear": "0.3.0",
-    "@anomaly/tear-browser": "0.3.0"
+    "@jianji/tear": "0.3.0",
+    "@jianji/tear-browser": "0.3.0"
   }
 }

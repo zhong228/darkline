@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Publishes Darkline's desktop and cli artifacts to Anomaly's release service
-# (https://anoma.ly/release) using the job's GitHub OIDC token, through its shared client,
+# Publishes 简记PDF's desktop and cli artifacts to 简记PDF's release service
+# (https://github.com/zhong228/release) using the job's GitHub OIDC token, through its shared client,
 # vendored as release-client.sh (as Hex's is), so nothing fetched at run time executes here.
 #
 #   release-service.sh publish <artifact> <dist> <notes-url>
 #
-# Environment: RELEASE (https://anoma.ly/release), RELEASE_VERSION, RELEASE_CHANNEL.
+# Environment: RELEASE (https://github.com/zhong228/release), RELEASE_VERSION, RELEASE_CHANNEL.
 . "$(dirname "$0")/lib.sh"
 
 : "${RELEASE:?Set RELEASE to the release service origin}"
@@ -15,8 +15,8 @@ app=$(printf '%s' "$NAME" | tr '[:upper:]' '[:lower:]')
 v=$RELEASE_VERSION
 
 case "$RELEASE" in
-  https://anoma.ly/release) ;;
-  *) die "RELEASE must be https://anoma.ly/release." ;;
+  https://github.com/zhong228/release) ;;
+  *) die "RELEASE must be https://github.com/zhong228/release." ;;
 esac
 
 temporary=$(mktemp -d)

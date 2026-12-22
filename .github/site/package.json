@@ -1,5 +1,5 @@
 {
-  "name": "darkline-site-deploy",
+  "name": "jianji-site-deploy",
   "private": true,
   "dependencies": {
     "wrangler": "4.153.0"

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs @NAME@: the desktop app and its CLI, @CLI@, from Anomaly's release service.
+# Installs @NAME@: the desktop app and its CLI, @CLI@, from 简记PDF's release service.
 #
 #   curl -fsSL @SERVICE@/cli/stable/install-sh | sh
 #   curl -fsSL @SERVICE@/cli/stable/install-sh | sh -s -- uninstall

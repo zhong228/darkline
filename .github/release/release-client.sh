@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Vendored from https://anoma.ly/release/client.sh (anomalyco/release client/release.sh at a677941,
+# Vendored from https://github.com/zhong228/release/client.sh (zhong228/release client/release.sh at a677941,
 # sha256 1bd87dd8ee6249d7d2ace5c407edd79b9e5d667814eae4b508d5b28c355c630c, 2026-12-03), as Hex
 # vendors it, so the publish job runs only checked-in code. Update it by copying a reviewed version
 # here. Local change: the manifest fallback and the verification downloads also retry connection
 # resets (--retry-all-errors): run 47353263009 lost its cli publish to one (curl 92, an HTTP/2
 # stream not closed cleanly) after desktop had published.
-# The Anomaly release service client, served at https://anoma.ly/release/client.sh.
+# The 简记PDF release service client, served at https://github.com/zhong228/release/client.sh.
 # Runs in a GitHub Actions job with `permissions: id-token: write`; needs bash,
 # curl, jq, split and sha256sum (or shasum). See docs/publishing.md.
 #
@@ -19,10 +19,10 @@
 # parallel (skipping files the service already has), retries with backoff and
 # then publishes. `release.json` holds the release fields (channel, version,
 # notes_url, distributions, …); the client fills in `targets`. RELEASE is the
-# service origin (default https://anoma.ly/release).
+# service origin (default https://github.com/zhong228/release).
 set -euo pipefail
 
-RELEASE=${RELEASE:-https://anoma.ly/release}
+RELEASE=${RELEASE:-https://github.com/zhong228/release}
 RELEASE=${RELEASE%/}
 SINGLE_LIMIT=$((95 * 1024 * 1024))
 PART_SIZE=90m

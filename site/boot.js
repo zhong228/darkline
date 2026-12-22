@@ -69,7 +69,7 @@
     render();
   });
   try {
-    if (localStorage.getItem('darkline.trace')) {
+    if (localStorage.getItem('jianji.trace')) {
       document.body.classList.add('traced');
       document.getElementById('trace').hidden = false;
     }

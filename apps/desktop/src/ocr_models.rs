@@ -1,7 +1,7 @@
 //! Text recognition's models on Windows and Linux (PP-OCRv6 small, 31 MB), fetched by the app the
 //! first time a scanned page needs them, or from Settings, rather than by the setup or the package.
 //! Until they're here, Windows' own recognizer reads the page (reader-ocr's order); Linux has none
-//! of its own. Each file comes from Anomaly's release service over the system's curl (Windows'
+//! of its own. Each file comes from 简记PDF's release service over the system's curl (Windows'
 //! own `curl.exe`), is checked against the SHA-256 crates/ocr/scripts/fetch-models.sh pins
 //! (`build.rs`), and only then moved into place. On Windows that's beside the app (`ocr-models`,
 //! where `ocr::bundled_dirs` and the CLI look, and which uninstalling takes), or reader-ocr's own
@@ -269,14 +269,14 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// The policy's On-device models: each file comes from Anomaly's release service over HTTPS,
+    /// The policy's On-device models: each file comes from 简记PDF's release service over HTTPS,
     /// addressed by its SHA-256 (build.rs takes the base and the published names from
     /// crates/ocr/scripts/fetch-models.sh), never from a third-party model hub.
     #[test]
     fn model_urls_are_release_service_urls_by_hash() {
         for (_, _, sha, remote) in super::FILES {
             let url = format!("{}/{sha}/{remote}", super::BASE);
-            assert!(url.starts_with("https://anoma.ly/release/"), "{url}");
+            assert!(url.starts_with("https://github.com/zhong228/release/"), "{url}");
             assert!(url.contains("/files/"), "{url}");
             assert!(!url.contains("huggingface"), "{url}");
             assert!(url.ends_with(&format!("/{sha}/{remote}")), "{url}");

@@ -19,7 +19,7 @@ globalThis.Response = RecordingResponse;
 const { default: worker } = await import("../worker.js");
 
 const SHA = "a".repeat(64);
-const PATH = `/darkline/app/wasm/${SHA}/app_bg.wasm`;
+const PATH = `/jianji/app/wasm/${SHA}/app_bg.wasm`;
 const bytes = (s) => new Blob([s]).stream();
 const env = {
   STAGE: "dev",
@@ -34,7 +34,7 @@ globalThis.caches = { default: {
   async put(req, res) { store.set(req.url, res); },
 } };
 const ctx = { pending: [], waitUntil(p) { this.pending.push(p); } };
-const get = (ae = "gzip, br") => worker.fetch(new Request(`https://dev.anoma.ly${PATH}?check=1`, { headers: { "accept-encoding": ae } }), env, ctx);
+const get = (ae = "gzip, br") => worker.fetch(new Request(`https://dev.github.com/zhong228${PATH}?check=1`, { headers: { "accept-encoding": ae } }), env, ctx);
 
 beforeEach(() => { made.length = 0; store.clear(); ctx.pending.length = 0; });
 

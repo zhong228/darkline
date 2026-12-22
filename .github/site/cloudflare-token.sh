@@ -117,7 +117,7 @@ if ! printf '%s' "$verify" | jq -e '.success == true and .result.status == "acti
 fi
 
 # The token id names it in the run log (not a credential), and with the token's sha256 forms the
-# R2 S3 credentials the wasm upload and prune use (r2.mjs; as in anomalyco/lichkey's
+# R2 S3 credentials the wasm upload and prune use (r2.mjs; as in zhong228/lichkey's
 # .github/release/cloudflare-token.sh, which gives Pulumi its R2 state the same way).
 id=$(printf '%s' "$verify" | jq -er '.result.id | strings | select(test("^[0-9a-f]{32}$"))') ||
   { echo "::error::Cloudflare returned no token id." >&2; exit 1; }

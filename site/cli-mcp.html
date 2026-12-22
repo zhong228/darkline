@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PDF command line and MCP server | Darkline</title>
+<title>PDF command line and MCP server | 简记PDF</title>
 <meta name="description" content="80 commands for reading, editing, redacting, signing and converting PDFs, with JSON output, a batch runner and an MCP server for agents you run yourself.">
 <meta name="theme-color" content="#f3eee4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#16151a" media="(prefers-color-scheme: dark)">
@@ -15,23 +15,23 @@
 <link rel="describedby" href="%SITE_URL%/llms.txt" type="text/plain" />
 <link rel="alternate" href="%SITE_URL%/index.md" type="text/markdown" />
 <meta property="og:type" content="website" />
-<meta property="og:site_name" content="Darkline" />
+<meta property="og:site_name" content="简记PDF" />
 <meta property="og:locale" content="en_US" />
 <meta property="og:url" content="%SITE_URL%/cli-mcp/" />
-<meta property="og:title" content="PDF command line and MCP server | Darkline" />
+<meta property="og:title" content="PDF command line and MCP server | 简记PDF" />
 <meta property="og:description" content="80 commands for reading, editing, redacting, signing and converting PDFs, with JSON output, a batch runner and an MCP server for agents you run yourself." />
 <meta property="og:image" content="%SITE_URL%/og.png?v=2" />
 <meta property="og:image:secure_url" content="%SITE_URL%/og.png?v=2" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
-<meta property="og:image:alt" content="The Darkline logo next to a 3D office with three people at their desks." />
+<meta property="og:image:alt" content="The 简记PDF logo next to a 3D office with three people at their desks." />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:site" content="@anomalyco" />
-<meta name="twitter:title" content="PDF command line and MCP server | Darkline" />
+<meta name="twitter:site" content="@zhong228" />
+<meta name="twitter:title" content="PDF command line and MCP server | 简记PDF" />
 <meta name="twitter:description" content="80 commands for reading, editing, redacting, signing and converting PDFs, with JSON output, a batch runner and an MCP server for agents you run yourself." />
 <meta name="twitter:image" content="%SITE_URL%/og.png?v=2" />
-<meta name="twitter:image:alt" content="The Darkline logo next to a 3D office with three people at their desks." />
+<meta name="twitter:image:alt" content="The 简记PDF logo next to a 3D office with three people at their desks." />
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -40,7 +40,7 @@
       "@type": "WebPage",
       "@id": "%SITE_URL%/cli-mcp/#webpage",
       "url": "%SITE_URL%/cli-mcp/",
-      "name": "PDF command line and MCP server | Darkline",
+      "name": "PDF command line and MCP server | 简记PDF",
       "description": "80 commands for reading, editing, redacting, signing and converting PDFs, with JSON output, a batch runner and an MCP server for agents you run yourself.",
       "isPartOf": {
         "@id": "%SITE_URL%/#website"
@@ -55,7 +55,7 @@
         {
           "@type": "ListItem",
           "position": 1,
-          "name": "Darkline",
+          "name": "简记PDF",
           "item": "%SITE_URL%/"
         },
         {
@@ -74,7 +74,7 @@
           "name": "Why an MCP server, without AI features?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Darkline doesn’t include a chat or a model. It offers its tools to an agent you already use, when you choose to connect one."
+            "text": "简记PDF doesn’t include a chat or a model. It offers its tools to an agent you already use, when you choose to connect one."
           }
         },
         {
@@ -82,7 +82,7 @@
           "name": "Should I connect to files or to the open app?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "darkline mcp works on files in the folders you allow, for scripts and pipelines. --mcp connects an agent to the open app, so it works with the documents you have open."
+            "text": "jianji mcp works on files in the folders you allow, for scripts and pipelines. --mcp connects an agent to the open app, so it works with the documents you have open."
           }
         },
         {
@@ -90,7 +90,7 @@
           "name": "Is the JSON output stable?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. Each format has a name and a version, such as reader.info/1, and darkline schema prints its JSON Schema."
+            "text": "Yes. Each format has a name and a version, such as reader.info/1, and jianji schema prints its JSON Schema."
           }
         }
       ]
@@ -163,18 +163,18 @@ pre .c{color:var(--soft);}
 </head>
 <body>
 <header class="header">
-  <a class="wordmark" href="../" aria-label="Darkline home"><img src="../brand/icon.svg" width="28" height="28" alt=""><img class="word" src="../brand/wordmark-tight-ink.svg" width="94" height="20" alt="Darkline"></a>
+  <a class="wordmark" href="../" aria-label="简记PDF home"><img src="../brand/icon.svg" width="28" height="28" alt=""><img class="word" src="../brand/wordmark-tight-ink.svg" width="94" height="20" alt="简记PDF"></a>
   <nav class="header__nav" aria-label="Primary">
     <a class="header__link" href="../features/">Features</a>
     <a class="header__link header__link--hide-sm" href="../cli-mcp/" aria-current="page">CLI &amp; MCP</a>
     <a class="header__link header__link--hide-sm" href="../security/">Security</a>
-    <a class="header__github" href="https://github.com/anomalyco/darkline"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+    <a class="header__github" href="https://github.com/zhong228/jianji"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
   </nav>
 </header>
 <main>
   <div class="intro">
     <h1>PDFs from the command line.</h1>
-    <p class="lede">Everything Darkline does is a command. Output is JSON when you ask for it, and an MCP server gives an agent you run yourself the same tools. Darkline has no AI of its own.</p>
+    <p class="lede">Everything 简记PDF does is a command. Output is JSON when you ask for it, and an MCP server gives an agent you run yourself the same tools. 简记PDF has no AI of its own.</p>
     <div class="actions">
       <a class="button primary" href="../">Download</a>
       <!--app-->
@@ -186,15 +186,15 @@ pre .c{color:var(--soft);}
     <section>
       <h2>Install</h2>
 <pre><code><span class="c"># macOS and Linux</span>
-curl -fsSL https://anoma.ly/release/darkline/cli/%RELEASE_CHANNEL%/install-sh | sh
+curl -fsSL https://github.com/zhong228/release/jianji/cli/%RELEASE_CHANNEL%/install-sh | sh
 
 <span class="c"># Windows PowerShell</span>
-irm https://anoma.ly/release/darkline/cli/%RELEASE_CHANNEL%/install-ps1 | iex</code></pre>
-      <p>The script installs the app and the <code>darkline</code> command, and checks every download against the release’s checksums.</p>
+irm https://github.com/zhong228/release/jianji/cli/%RELEASE_CHANNEL%/install-ps1 | iex</code></pre>
+      <p>The script installs the app and the <code>jianji</code> command, and checks every download against the release’s checksums.</p>
     </section>
     <section>
       <h2>Commands</h2>
-      <p>80 commands share the app’s engine and take the same page ranges. Each one prints JSON with <code>--json</code>, in a versioned format you can look up with <code>darkline schema</code>.</p>
+      <p>80 commands share the app’s engine and take the same page ranges. Each one prints JSON with <code>--json</code>, in a versioned format you can look up with <code>jianji schema</code>.</p>
       <dl class="list commands">
         <div><dt>Inspect</dt><dd><code>info</code> <code>outline</code> <code>links</code> <code>annotations</code> <code>forms</code> <code>scripts</code> <code>attachments</code> <code>media</code> <code>fonts</code> <code>runs</code> <code>blocks</code> <code>images</code> <code>models</code> <code>layers</code> <code>destinations</code> <code>labels</code> <code>standards</code></dd></div>
         <div><dt>Text and search</dt><dd><code>text</code> <code>words</code> <code>chars</code> <code>export</code> <code>search</code> <code>find</code> <code>grep</code> <code>ocr</code> <code>textdiff</code></dd></div>
@@ -211,13 +211,13 @@ irm https://anoma.ly/release/darkline/cli/%RELEASE_CHANNEL%/install-ps1 | iex</c
       <h2>Agents</h2>
       <p>An MCP server makes the commands available to an agent you run yourself, such as OpenCode, Claude, Cursor or Codex. There are two ways to connect.</p>
       <dl class="list">
-        <div><dt>Files</dt><dd><code>darkline mcp</code> works on PDF files in the folders you allow.</dd></div>
-        <div><dt>The open app</dt><dd>The app’s <code>--mcp</code> option connects an agent to the Darkline window you have open, so it can read, search, highlight and edit alongside you. Switch it on in Settings, Agents.</dd></div>
+        <div><dt>Files</dt><dd><code>jianji mcp</code> works on PDF files in the folders you allow.</dd></div>
+        <div><dt>The open app</dt><dd>The app’s <code>--mcp</code> option connects an agent to the 简记PDF window you have open, so it can read, search, highlight and edit alongside you. Switch it on in Settings, Agents.</dd></div>
       </dl>
 <pre><code>{
   "mcpServers": {
-    "darkline": {
-      "command": "darkline",
+    "jianji": {
+      "command": "jianji",
       "args": ["mcp", "--root", "/path/to/documents"]
     }
   }
@@ -226,57 +226,57 @@ irm https://anoma.ly/release/darkline/cli/%RELEASE_CHANNEL%/install-ps1 | iex</c
     <section>
       <h2>Limits for agents</h2>
       <dl class="list">
-        <div><dt>Folders</dt><dd><code>darkline mcp</code> reads and writes only in the folders given with <code>--root</code>, or the client’s own folders.</dd></div>
+        <div><dt>Folders</dt><dd><code>jianji mcp</code> reads and writes only in the folders given with <code>--root</code>, or the client’s own folders.</dd></div>
         <div><dt>Arguments</dt><dd>Values from a call are passed as values, so text from a document can’t turn into an option.</dd></div>
         <div><dt>Passwords</dt><dd><code>--password-file</code> reads a document password from a file, so it never passes through the agent.</dd></div>
         <div><dt>Signing</dt><dd>No call can sign until you name one certificate with <code>--allow-signing</code>.</dd></div>
-        <div><dt>Scanners</dt><dd>Calls reach only the scanners Darkline found on your network, unless you pass <code>--allow-any-scanner</code>.</dd></div>
+        <div><dt>Scanners</dt><dd>Calls reach only the scanners 简记PDF found on your network, unless you pass <code>--allow-any-scanner</code>.</dd></div>
         <div><dt>The open app</dt><dd>The connection to the app stays on your computer, and is off until you switch it on.</dd></div>
       </dl>
     </section>
     <section>
       <h2>Signing</h2>
-      <p><code>darkline sign</code> signs a copy with a certificate from a file, the macOS Keychain, the Windows certificate store or a smart card, and leaves the original untouched. Signing is offline unless you name a timestamp server. For long term signatures, revocation data comes from CRL and OCSP files you provide, and nothing is fetched for it.</p>
+      <p><code>jianji sign</code> signs a copy with a certificate from a file, the macOS Keychain, the Windows certificate store or a smart card, and leaves the original untouched. Signing is offline unless you name a timestamp server. For long term signatures, revocation data comes from CRL and OCSP files you provide, and nothing is fetched for it.</p>
 <pre><code><span class="c"># Sign a copy for long term validation</span>
-darkline sign contract.pdf --p12 me.p12 --password-file key.txt \
+jianji sign contract.pdf --p12 me.p12 --password-file key.txt \
   --pades b-lt --tsa https://timestamp.example \
   --crl issuer.crl --ocsp signer.ocsp -o contract-signed.pdf
 
 <span class="c"># Check every signature, and get the exact signed version</span>
-darkline verify contract-signed.pdf --json
-darkline verify contract-signed.pdf --signed-version 1 -o as-signed.pdf</code></pre>
+jianji verify contract-signed.pdf --json
+jianji verify contract-signed.pdf --signed-version 1 -o as-signed.pdf</code></pre>
     </section>
     <section>
       <h2>Many files at once</h2>
-      <p><code>darkline batch</code> reads jobs as JSON Lines and runs them in parallel in one process, opening each document once.</p>
+      <p><code>jianji batch</code> reads jobs as JSON Lines and runs them in parallel in one process, opening each document once.</p>
 <pre><code><span class="c"># What every command takes and prints</span>
-darkline commands --json
-darkline schema reader.info/1
+jianji commands --json
+jianji schema reader.info/1
 
 <span class="c"># Export to Markdown, Word and Excel</span>
-darkline export report.pdf --to md -o report.md
-darkline export report.pdf --to docx -o report.docx
-darkline export tables.pdf --to xlsx -o tables.xlsx
+jianji export report.pdf --to md -o report.md
+jianji export report.pdf --to docx -o report.docx
+jianji export tables.pdf --to xlsx -o tables.xlsx
 
 <span class="c"># Run several jobs at once</span>
 printf '%s\n' \
   '{"id":"1","args":["info","a.pdf"]}' \
   '{"id":"2","args":["diff","v1.pdf","v2.pdf"]}' \
-  | darkline batch</code></pre>
+  | jianji batch</code></pre>
     </section>
     <section class="qa">
       <h2>Questions</h2>
       <h3>Why an MCP server, without AI features?</h3>
-      <p>Darkline doesn’t include a chat or a model. It offers its tools to an agent you already use, when you choose to connect one.</p>
+      <p>简记PDF doesn’t include a chat or a model. It offers its tools to an agent you already use, when you choose to connect one.</p>
       <h3>Should I connect to files or to the open app?</h3>
-      <p><code>darkline mcp</code> works on files in the folders you allow, for scripts and pipelines. <code>--mcp</code> connects an agent to the open app, so it works with the documents you have open.</p>
+      <p><code>jianji mcp</code> works on files in the folders you allow, for scripts and pipelines. <code>--mcp</code> connects an agent to the open app, so it works with the documents you have open.</p>
       <h3>Is the JSON output stable?</h3>
-      <p>Yes. Each format has a name and a version, such as <code>reader.info/1</code>, and <code>darkline schema</code> prints its JSON Schema.</p>
+      <p>Yes. Each format has a name and a version, such as <code>reader.info/1</code>, and <code>jianji schema</code> prints its JSON Schema.</p>
     </section>
   </div>
 </main>
 <footer class="site-footer">
-  <nav class="site-footer__links" aria-label="More about Darkline">
+  <nav class="site-footer__links" aria-label="More about 简记PDF">
     <a href="../features/">Features</a>
     <a href="../edit-pdf/">Edit PDF</a>
     <a href="../redact-pdf/">Redact PDF</a>
@@ -289,8 +289,8 @@ printf '%s\n' \
     <!--/app-->
   </nav>
   <div class="copyright">
-    <img src="../brand/anomaly-signature-ink.svg" alt="" aria-hidden="true" width="163" height="72">
-    <p>©2026 <a href="https://anoma.ly">Anomaly</a>. All rights reserved.</p>
+    <img src="../brand/jianji-signature-ink.svg" alt="" aria-hidden="true" width="163" height="72">
+    <p>©2026 <a href="https://github.com/zhong228">简记PDF</a>. All rights reserved.</p>
   </div>
 </footer>
 </body>

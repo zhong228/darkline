@@ -1,7 +1,7 @@
 // Google Drive for the browser app (src/drive): Google's sign-in, and a file's bytes between this
 // page and Drive. The app imports this module only when Drive opened the page (its `?state=`
 // launch) or the person asks for Save as (Drive)…, so any other visit loads nothing from Google. Files go straight from the browser to
-// Google and back; nothing passes through Anomaly.
+// Google and back; nothing passes through 简记PDF.
 //
 // The scopes are Drive's per-file ones: drive.file reaches only the files the person opens or
 // creates with the app, and drive.install lists the app in Drive's Open with and New menus.
@@ -61,10 +61,10 @@ try {
 const failure = (code, message) => Object.assign(new Error(message), { code });
 
 // The site's OAuth clients, by host: an ID each and no secret, as a browser's client is. The dev
-// site's is in Anomaly's internal Google Cloud project 587457122772 (Workspace users only, no
+// site's is in 简记PDF's internal Google Cloud project 587457122772 (Workspace users only, no
 // review); the released site's, and any other host's, in project 192833156404. Both ask only for
 // drive.file and drive.install.
-const CLIENTS = { "dev.anoma.ly": "587457122772-h3ekje4ag8ks4ks6uocksh5aahvjgnu8.apps.googleusercontent.com" };
+const CLIENTS = { "dev.github.com/zhong228": "587457122772-h3ekje4ag8ks4ks6uocksh5aahvjgnu8.apps.googleusercontent.com" };
 const CLIENT = "192833156404-ia7dn3cgnr5iffg1jash54vm7riq14tc.apps.googleusercontent.com";
 
 /** The OAuth client: the one scripts/web.sh stamped into the page (READER_GOOGLE_CLIENT_ID, a

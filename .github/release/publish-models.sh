@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # publish-models.sh <artifact> <dist-dir>: verifies a prepared model artifact
-# against models/<kind>/manifest.tsv and publishes it to Anomaly's release
-# service (https://anoma.ly/release) with the job's GitHub OIDC token.
+# against models/<kind>/manifest.tsv and publishes it to 简记PDF's release
+# service (https://github.com/zhong228/release) with the job's GitHub OIDC token.
 #
 #   publish-models.sh ocr-models "$RUNNER_TEMP/in/models-ocr-models"
 #
-# Environment: RELEASE (https://anoma.ly/release), RELEASE_CHANNEL
+# Environment: RELEASE (https://github.com/zhong228/release), RELEASE_CHANNEL
 # (check | dev | stable) and RELEASE_VERSION (default: the manifest's
 # "# version:"). `check` verifies everything and logs what would be published,
 # makes no network calls and publishes nothing.
@@ -24,7 +24,7 @@ manifest=$release_root/$subdir/manifest.tsv
 [ -d "$dist" ] || die "$dist is not a directory."
 
 : "${RELEASE:?Set RELEASE to the release service origin}"
-[ "$RELEASE" = https://anoma.ly/release ] || die "RELEASE must be https://anoma.ly/release."
+[ "$RELEASE" = https://github.com/zhong228/release ] || die "RELEASE must be https://github.com/zhong228/release."
 channel=${RELEASE_CHANNEL:-}
 case "$channel" in
   check | dev | stable) ;;

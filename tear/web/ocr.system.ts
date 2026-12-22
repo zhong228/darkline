@@ -15,8 +15,8 @@
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { assert, choice, test, type Choice } from "@anomaly/tear/mbt";
-import { browser } from "@anomaly/tear-browser";
+import { assert, choice, test, type Choice } from "@jianji/tear/mbt";
+import { browser } from "@jianji/tear-browser";
 
 const repo = (path: string) => new URL("../../" + path, import.meta.url);
 const read = (path: string) => readFileSync(repo(path), "utf8");

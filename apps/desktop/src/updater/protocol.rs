@@ -1,6 +1,6 @@
-//! The client rules of the Anomaly release protocol (`anomalyco/release`, `docs/protocol.md`,
+//! The client rules of the 简记PDF release protocol (`zhong228/release`, `docs/protocol.md`,
 //! schema 1) as pure functions: lenient manifest parsing and the update decision. Hex's
-//! (`anomalyco/hex` `src/updater/protocol.rs`), unchanged but for its tests' paths. Versions are
+//! (`zhong228/hex` `src/updater/protocol.rs`), unchanged but for its tests' paths. Versions are
 //! never compared: the channel's current release is the build to run. `tests/release-protocol`
 //! holds the service's shared test vectors (Hex's copy at 35047c8), which these must reproduce.
 
@@ -579,36 +579,36 @@ mod tests {
 
     #[test]
     fn target_urls_resolve_against_the_manifest() {
-        let manifest = "https://anoma.ly/release/hex/desktop/stable.json";
+        let manifest = "https://github.com/zhong228/release/hex/desktop/stable.json";
         assert_eq!(
             resolve_url(manifest, "/release/hex/files/abc/Hex.zip").as_deref(),
-            Some("https://anoma.ly/release/hex/files/abc/Hex.zip")
+            Some("https://github.com/zhong228/release/hex/files/abc/Hex.zip")
         );
         assert_eq!(
             resolve_url(
-                "https://dev.anoma.ly/release/hex/desktop/dev.json",
+                "https://dev.github.com/zhong228/release/hex/desktop/dev.json",
                 "/release/hex/files/abc/Hex.zip"
             )
             .as_deref(),
-            Some("https://dev.anoma.ly/release/hex/files/abc/Hex.zip")
+            Some("https://dev.github.com/zhong228/release/hex/files/abc/Hex.zip")
         );
         assert_eq!(
             resolve_url(manifest, "../files/abc/Hex.zip").as_deref(),
-            Some("https://anoma.ly/release/hex/files/abc/Hex.zip")
+            Some("https://github.com/zhong228/release/hex/files/abc/Hex.zip")
         );
         assert_eq!(
             resolve_url(manifest, "files/abc/Hex.zip").as_deref(),
-            Some("https://anoma.ly/release/hex/desktop/files/abc/Hex.zip")
+            Some("https://github.com/zhong228/release/hex/desktop/files/abc/Hex.zip")
         );
         assert_eq!(
-            resolve_url(manifest, "https://anoma.ly/release/hex/files/abc/Hex.zip").as_deref(),
-            Some("https://anoma.ly/release/hex/files/abc/Hex.zip")
+            resolve_url(manifest, "https://github.com/zhong228/release/hex/files/abc/Hex.zip").as_deref(),
+            Some("https://github.com/zhong228/release/hex/files/abc/Hex.zip")
         );
         for elsewhere in [
             "https://example.com/a",
-            "https://anoma.ly.example.com/a",
-            "https://anoma.ly@example.com/a",
-            "https://anoma.ly/../x",
+            "https://github.com/zhong228.example.com/a",
+            "https://github.com/zhong228@example.com/a",
+            "https://github.com/zhong228/../x",
         ] {
             assert_eq!(resolve_url(manifest, elsewhere), None, "{elsewhere}");
         }

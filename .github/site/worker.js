@@ -1,18 +1,18 @@
-// Serves Darkline's content-addressed browser WebAssembly module from R2 on the
-// same origin (`/darkline/app/wasm/<sha256>/app_bg.wasm`), bypassing Workers Static
+// Serves 简记PDF's content-addressed browser WebAssembly module from R2 on the
+// same origin (`/jianji/app/wasm/<sha256>/app_bg.wasm`), bypassing Workers Static
 // Assets' 25 MiB per-file limit while keeping every other asset on Static Assets.
 //
-// `wrangler.json` sets `assets.run_worker_first: ["/darkline/app/wasm/*"]`, so only
+// `wrangler.json` sets `assets.run_worker_first: ["/jianji/app/wasm/*"]`, so only
 // requests under that prefix invoke this Worker. Objects are immutable (keyed by
 // SHA-256 of the raw `.wasm`), cached per-colo in `caches.default`, and served
 // pre-compressed with Brotli (`.wasm.br`) when the client accepts `br`.
 
-const WASM_PATH = /^\/darkline\/app\/wasm\/([0-9a-f]{64})\/app_bg\.wasm$/;
+const WASM_PATH = /^\/jianji\/app\/wasm\/([0-9a-f]{64})\/app_bg\.wasm$/;
 const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
 // How a body kept in caches.default is encoded (see the miss path below); never sent to a client.
 const CACHED_ENCODING = "x-wasm-cached-encoding";
 const APP_CSP =
-  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'unsafe-inline'; connect-src 'self' https://anoma.ly; frame-ancestors 'none'";
+  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'unsafe-inline'; connect-src 'self' https://github.com/zhong228; frame-ancestors 'none'";
 
 function acceptsBrotli(request) {
   const header = request.headers.get("accept-encoding") || "";

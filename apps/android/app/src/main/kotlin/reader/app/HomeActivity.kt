@@ -538,7 +538,7 @@ private fun FirstRun(offerDefault: Boolean, open: () -> Unit, scan: () -> Unit, 
                     }
                     .semantics { contentDescription = maker }.padding(horizontal = 8.dp, vertical = 10.dp),
             ) {
-                Icon(painterResource(R.drawable.ic_anomaly_wordmark), null, Modifier.size(64.dp, 28.dp), tint = t.text.copy(alpha = if (dark) 0.22f else 0.26f))
+                Icon(painterResource(R.drawable.ic_jianji_wordmark), null, Modifier.size(64.dp, 28.dp), tint = t.text.copy(alpha = if (dark) 0.22f else 0.26f))
             }
         }
         if (offerDefault) {

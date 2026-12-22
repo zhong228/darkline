@@ -24,7 +24,7 @@ const NAME: TextStyle = TextStyle::new(13.0, 600.0).lh(20.0);
 /// Tabular figures: a scan's page number counts up in place.
 const WORDS: TextStyle = TextStyle { features: "'tnum' 1", ..TextStyle::new(13.0, 500.0).lh(20.0) };
 const BUTTON: TextStyle = TextStyle::new(12.5, 500.0).lh(16.0);
-/// OpenCode's mark as its own UI draws it (`Mark`, 16 × 20, in anomalyco/opencode's
+/// OpenCode's mark as its own UI draws it (`Mark`, 16 × 20, in zhong228/opencode's
 /// packages/ui/src/components/logo.tsx), at the left of a square icon: the O in the colour it's
 /// given, its inner square at the 0.2 OpenCode's app gives it (packages/app's opencode-logo.tsx),
 /// as its --icon-weak-base sits under --icon-strong-base in both themes.

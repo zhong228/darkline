@@ -6,7 +6,7 @@
 // answers it 403 {"code":10000,"message":"Authentication error"}
 // (https://developers.cloudflare.com/r2/platform/troubleshooting/). So this talks S3 to
 // https://<account>.r2.cloudflarestorage.com, path-style, region `auto`, with the token's S3
-// credentials, made as anomalyco/lichkey makes them for its Pulumi state
+// credentials, made as zhong228/lichkey makes them for its Pulumi state
 // (.github/release/cloudflare-token.sh and pulumi.sh there): the access key id is the token's id
 // from /tokens/verify, the secret the hex SHA-256 of the token's value. cloudflare-token.sh
 // here writes both as step outputs. Signing is AWS Signature Version 4 with node:crypto, and

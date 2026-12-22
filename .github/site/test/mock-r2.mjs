@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 export const ACCOUNT = "0123456789abcdef0123456789abcdef";
 export const CREDENTIALS = { accessKeyId: "fedcba9876543210fedcba9876543210", secretAccessKey: "b".repeat(64) };
 
-export function mockR2({ bucket = "darkline-dev-web-assets", objects = [], pageSize = 1000, failFirst = [] } = {}) {
+export function mockR2({ bucket = "jianji-dev-web-assets", objects = [], pageSize = 1000, failFirst = [] } = {}) {
   const store = new Map(objects.map((o) => [o.key, { ...o, body: Buffer.alloc(0), meta: {} }]));
   const calls = [];
   const statuses = [...failFirst];

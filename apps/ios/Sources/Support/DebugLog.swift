@@ -58,8 +58,8 @@ enum About {
     static var name: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "" }
 
     /// Who makes it, and their site (apps/desktop/src/brand.rs's MAKER and MAKER_URL).
-    static let maker = "Anomaly"
-    static let makerURL = URL(string: "https://anoma.ly")!
+    static let maker = "简记PDF"
+    static let makerURL = URL(string: "https://github.com/zhong228")!
 
     /// "0.1.0 (284dc27aa)".
     static var version: String {

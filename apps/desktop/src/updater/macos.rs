@@ -1,6 +1,6 @@
 //! macOS: an app bundle this user can replace updates itself (Hex's `macos.rs` and
 //! `staging.rs`). The update's zip is unpacked beside the installed bundle (same volume), its code
-//! signature must satisfy Anomaly's notarized Developer ID requirement for the bundle id, and when
+//! signature must satisfy 简记PDF's notarized Developer ID requirement for the bundle id, and when
 //! the app quits (Restart to update, or any quit) the two bundles swap atomically (`renamex_np`
 //! with `RENAME_SWAP`). The old bundle stays beside it until the new version launches and removes
 //! it. A read-only or translocated location links to the DMG instead of escalating.
@@ -25,11 +25,11 @@ pub fn download_target() -> Option<&'static str> {
     Some(if cfg!(target_arch = "aarch64") { "macos-arm64-dmg" } else { "macos-x64-dmg" })
 }
 
-/// Anomaly's Apple team, whose Developer ID signs the releases (as Hex's
+/// 简记PDF's Apple team, whose Developer ID signs the releases (as Hex's
 /// `app/update-requirement.txt` names it).
 const TEAM: &str = "5NZ4Q7NXJ4";
 
-/// A Developer ID application from Anomaly's team, with this bundle id, notarized.
+/// A Developer ID application from 简记PDF's team, with this bundle id, notarized.
 fn requirement() -> String {
     format!("anchor apple generic and identifier \"{BUNDLE_ID}\" and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"{TEAM}\" and notarized")
 }
@@ -157,7 +157,7 @@ fn verify_bundle(bundle: &Path, version: &str, requirement: &str) -> Result<(), 
     }
     let out = Command::new("/usr/bin/codesign").args(["--verify", "--deep", "--strict"]).arg(format!("-R={requirement}")).arg(bundle).stdin(Stdio::null()).output().map_err(|e| format!("can't run codesign: {e}"))?;
     if !out.status.success() {
-        return Err(format!("the update's code signature is not Anomaly's notarized Developer ID: {}", String::from_utf8_lossy(&out.stderr).trim()));
+        return Err(format!("the update's code signature is not 简记PDF's notarized Developer ID: {}", String::from_utf8_lossy(&out.stderr).trim()));
     }
     Ok(())
 }
@@ -219,7 +219,7 @@ mod tests {
         bundle
     }
 
-    /// Only Anomaly's notarized Developer ID, this bundle id and the offered version install
+    /// Only 简记PDF's notarized Developer ID, this bundle id and the offered version install
     /// (a security check: the manifest isn't signed).
     #[test]
     fn only_the_expected_signature_identity_and_version_pass() {

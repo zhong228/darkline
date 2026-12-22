@@ -3,12 +3,12 @@
 # the ref and the v* tags, and writes the plan to $GITHUB_OUTPUT:
 #
 #   dev    a push to dev (or a dispatch from dev): 0.0.0-dev-<run number> on
-#          Anomaly's release service dev channel (reruns add .<attempt>).
+#          简记PDF's release service dev channel (reruns add .<attempt>).
 #   check  a dispatch from dev: builds, signs and verifies as dev without
 #          publishing; its final job pushes and deletes a throwaway tag.
 #   stable a dispatch from dev: the latest vX.Y.Z tag bumped by BUMP (or
 #          apps/desktop/Cargo.toml's version before the first tag), published
-#          to Anomaly's release service and mirrored to GitHub Releases. Tags
+#          to 简记PDF's release service and mirrored to GitHub Releases. Tags
 #          never trigger releases; publish creates v<version> after publishing.
 #
 # Environment: EVENT, REF_NAME, REF_TYPE, CHANNEL, BUMP, SHA, GITHUB_SHA,
@@ -88,7 +88,7 @@ esac
   echo "tag=$tag"
   echo "notes=$notes"
   echo "notes-url=$notes_url"
-  echo "service=https://anoma.ly/release"
+  echo "service=https://github.com/zhong228/release"
   echo "release-channel=$release_channel"
   echo "release-version=$release_version"
 } >> "$GITHUB_OUTPUT"

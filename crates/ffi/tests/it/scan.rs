@@ -1,6 +1,6 @@
 //! PP-OCR's model files through the C interface: the four the Windows app fetches (PP-OCRv6
 //! small's detection and recognition, each `.onnx` and `.yml`), where each goes, where it comes
-//! from (Anomaly's release service, addressed by its SHA-256) and that a download that isn't the
+//! from (简记PDF's release service, addressed by its SHA-256) and that a download that isn't the
 //! pinned bytes is refused before the app moves it into place. A photo the draft's manifest can't
 //! name isn't added.
 
@@ -49,7 +49,7 @@ fn the_app_is_told_of_the_four_small_model_files() {
         assert_eq!(sha.len(), 64, "{path}: a SHA-256 in hex");
         assert!(sha.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)), "{path}: lowercase hex");
         assert_eq!(url, format!("{base}/{sha}/{remote}"), "{path}");
-        assert!(url.starts_with("https://anoma.ly/release/"), "{url}");
+        assert!(url.starts_with("https://github.com/zhong228/release/"), "{url}");
         assert!(url.contains("/files/"), "{url}");
         assert!(!url.contains("huggingface"), "{url}");
         assert!(url.ends_with(&format!("/{sha}/{remote}")), "{url}");

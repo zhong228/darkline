@@ -2,7 +2,7 @@
 
 Exceptions are allowed only with the owner's explicit approval; each one is noted at the code where it applies.
 
-How Darkline moves, looks and reads. One rule a line; the note after it says where it comes from.
+How 简记PDF moves, looks and reads. One rule a line; the note after it says where it comes from.
 
 ## General
 
@@ -66,7 +66,7 @@ How Darkline moves, looks and reads. One rule a line; the note after it says whe
 ## Desktop
 
 - Hover lands the frame the pointer arrives; it may ease out over about 100 ms. *(abattoir Motion; Kit)*
-- A change that resizes the pages (the sidebar, a row over the pages) lands at once: animating it would lay the pages out on every frame. *(Darkline)*
+- A change that resizes the pages (the sidebar, a row over the pages) lands at once: animating it would lay the pages out on every frame. *(简记PDF)*
 - Overlay scroll bars follow the system, fading in and out as its own do. Approved exception. *(owner)*
 - Icon-only buttons have a tooltip naming the action, and the same accessible label. *(abattoir UI)*
 - Focus rings only for the keyboard; a selection turns grey when its window isn't active. *(abattoir UI)*
@@ -81,4 +81,4 @@ How Darkline moves, looks and reads. One rule a line; the note after it says whe
 - A sheet follows a drag 1:1 and, on release, dismisses on a flick or past its threshold. *(abattoir Motion)*
 
 ---
-Sources: Anomaly's abattoir guides (Motion, UI); Kit's design notes; Rune's agent rules; the opencode.ai site's design rules; hex's design system (its concentric radii); the OpenCode apps (opencode-ios, opencode-android); Material's navigation bar.
+Sources: 简记PDF's abattoir guides (Motion, UI); Kit's design notes; Rune's agent rules; the opencode.ai site's design rules; hex's design system (its concentric radii); the OpenCode apps (opencode-ios, opencode-android); Material's navigation bar.

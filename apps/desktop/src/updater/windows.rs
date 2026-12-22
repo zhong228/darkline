@@ -3,7 +3,7 @@
 //! update is that setup. The app is the setup's when it runs from the folder the setup's Apps &
 //! features entry names (`apps/setup`'s `register.rs`); the portable app, or a copy elsewhere,
 //! links to its download. The setup, after its size and SHA-256, must carry a valid Authenticode
-//! signature from Anomaly's certificate (Azure Artifact Signing's, as Hex checks it) and be the
+//! signature from 简记PDF's certificate (Azure Artifact Signing's, as Hex checks it) and be the
 //! offered version's. When the app quits (Restart to update, or any quit), a hidden PowerShell
 //! waits for it to exit and runs the setup silently over the install (`--silent --dir`: it puts
 //! the new files in place and registers the new version), then with Restart to update opens the
@@ -34,9 +34,9 @@ pub fn download_target() -> Option<&'static str> {
     })
 }
 
-/// The organization (and common name) on the certificate Azure Artifact Signing issues to Anomaly,
+/// The organization (and common name) on the certificate Azure Artifact Signing issues to 简记PDF,
 /// which Hex checks too; a setup signed by anyone else isn't run.
-const SIGNER: &str = "Anomaly Innovations, Inc https://anoma.ly/";
+const SIGNER: &str = "简记PDF Innovations, Inc https://github.com/zhong228/";
 
 /// A verified setup, and the install folder it updates as the Apps & features entry names it.
 #[derive(Clone, Debug)]
@@ -68,9 +68,9 @@ pub fn method() -> Method {
     if install_root().is_some() { Method::Direct } else { Method::DownloadOnly(Why::NotInstalled) }
 }
 
-/// `HKLM` (or `HKCU`) `\SOFTWARE\Policies\Anomaly\<name>`, value `DisableUpdates`.
+/// `HKLM` (or `HKCU`) `\SOFTWARE\Policies\简记PDF\<name>`, value `DisableUpdates`.
 pub fn updates_disabled_by_policy() -> bool {
-    let key = format!(r"SOFTWARE\Policies\Anomaly\{}", crate::brand::NAME);
+    let key = format!(r"SOFTWARE\Policies\简记PDF\{}", crate::brand::NAME);
     [windows_registry::LOCAL_MACHINE, windows_registry::CURRENT_USER].into_iter().any(|hive| hive.open(&key).and_then(|k| k.get_u32("DisableUpdates")).is_ok_and(|v| v != 0))
 }
 
@@ -87,10 +87,10 @@ pub fn stage(setup: &Path, version: &str) -> Result<Staged, String> {
     Ok(Staged { setup: setup.to_path_buf(), root })
 }
 
-/// Whether `setup` carries Anomaly's valid Authenticode signature and is `version`'s: the manifest
+/// Whether `setup` carries 简记PDF's valid Authenticode signature and is `version`'s: the manifest
 /// isn't signed, so an older signed setup mustn't pass for the new one.
 fn verify_setup(setup: &Path, version: &str) -> Result<(), String> {
-    crate::portable::signed_by(setup, SIGNER).map_err(|e| format!("the update isn't signed by Anomaly: {e}"))?;
+    crate::portable::signed_by(setup, SIGNER).map_err(|e| format!("the update isn't signed by 简记PDF: {e}"))?;
     match product_version(setup) {
         Some(v) if v == version => Ok(()),
         other => Err(format!("the update is the setup of {}, not of {version}", other.as_deref().unwrap_or("no version"))),
@@ -206,11 +206,11 @@ fn watcher(pid: u32) -> String {
 mod tests {
     use super::*;
 
-    /// Only a setup with Anomaly's valid Authenticode signature, of the offered version, is run (a
+    /// Only a setup with 简记PDF's valid Authenticode signature, of the offered version, is run (a
     /// security check: the manifest isn't signed). An unsigned program is refused, and so is
-    /// Windows' own (signed in a catalog, not by Anomaly); a version is read from the resource.
+    /// Windows' own (signed in a catalog, not by 简记PDF); a version is read from the resource.
     #[test]
-    fn only_anomalys_signature_passes() {
+    fn only_jianjis_signature_passes() {
         let unsigned = std::env::current_exe().unwrap();
         assert!(verify_setup(&unsigned, "9.9.9").unwrap_err().contains("signed"));
         let windows = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");

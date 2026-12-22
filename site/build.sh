@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# The site, into dist/darkline. The web app goes to dist/darkline/app/ when there is one to copy:
+# The site, into dist/jianji. The web app goes to dist/jianji/app/ when there is one to copy:
 #   WEB_APP_DIR=/tmp/web-app bash site/build.sh   # a folder scripts/web.sh already built
 #   bash site/build.sh --with-app                 # build it now (slow: the whole app, for wasm)
 # Without either, the pages are built on their own in a second or two and nothing links to /app/.
 set -euo pipefail
 cd "$(dirname "$0")"
-SITE_URL="${SITE_URL:-https://anoma.ly/darkline}"
+SITE_URL="${SITE_URL:-https://github.com/zhong228/jianji}"
 SITE_URL="${SITE_URL%/}"
-RELEASE_CHANNEL="${RELEASE_CHANNEL:-$([ "$SITE_URL" = "https://anoma.ly/darkline" ] && echo stable || echo dev)}"
-OUT="dist/darkline"
+RELEASE_CHANNEL="${RELEASE_CHANNEL:-$([ "$SITE_URL" = "https://github.com/zhong228/jianji" ] && echo stable || echo dev)}"
+OUT="dist/jianji"
 APP="${WEB_APP_DIR:-}"
 for a in "$@"; do
   if [ "$a" = --with-app ]; then
@@ -63,7 +63,7 @@ render site.webmanifest "$OUT/site.webmanifest"
 
 # The sizes of the downloads the page offers first, and the dev build they're from, as the release
 # service has them now. Best effort: when it can't be reached, the page leaves them out.
-release=https://anoma.ly/release/darkline/desktop/$RELEASE_CHANNEL
+release=https://github.com/zhong228/release/jianji/desktop/$RELEASE_CHANNEL
 fill=()
 for target in $(grep -o '%SIZE:[a-z0-9-]*%' index.html || true | sed 's/%SIZE:\(.*\)%/\1/' | sort -u); do
   bytes=$(curl -fsIL --max-time 10 "$release/$target" 2>/dev/null | tr -d '\r' | awk 'tolower($1) == "content-length:" { n = $2 } END { print n }') || bytes=
@@ -110,7 +110,7 @@ site_path="/${OUT#dist/}"
 {
   printf '%s/*\n  Content-Security-Policy: %s\n' "$site_path" "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'unsafe-inline'; connect-src 'self' data: blob:; frame-ancestors 'none'"
   if [ -n "$APP" ]; then
-    printf '%s/*\n  ! Content-Security-Policy\n  Content-Security-Policy: %s\n' "$app_path" "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client; worker-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'unsafe-inline'; connect-src 'self' https://anoma.ly https://accounts.google.com/gsi/ https://www.googleapis.com; frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'"
+    printf '%s/*\n  ! Content-Security-Policy\n  Content-Security-Policy: %s\n' "$app_path" "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client; worker-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'unsafe-inline'; connect-src 'self' https://github.com/zhong228 https://accounts.google.com/gsi/ https://www.googleapis.com; frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'"
   fi
 } > "$OUT/_headers"
 

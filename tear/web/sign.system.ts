@@ -1,8 +1,8 @@
 // tear/web/run.sh --test web-sign [--plant-bug]
 // Set READER_SIGN_WEB to a built web directory to use its Wasm and fonts.
 import { readFileSync } from "node:fs";
-import { assert, choice, test, type Choice } from "@anomaly/tear/mbt";
-import { browser } from "@anomaly/tear-browser";
+import { assert, choice, test, type Choice } from "@jianji/tear/mbt";
+import { browser } from "@jianji/tear-browser";
 
 const read = (path: string) => readFileSync(new URL("../../apps/desktop/" + path, import.meta.url), "utf8");
 const bridge = /#\[wasm_bindgen\(inline_js = r#"([\s\S]*?)"#\)\]/.exec(read("src/sign_bridge.rs"))?.[1];

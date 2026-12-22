@@ -23,8 +23,8 @@ pub struct About {
 }
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-/// Anomaly's wordmark (its press kit's), drawn as vector paths in the text colour.
-const WORDMARK: &str = include_str!("../assets/about/anomaly-wordmark.svg");
+/// 简记PDF's wordmark (its press kit's), drawn as vector paths in the text colour.
+const WORDMARK: &str = include_str!("../assets/about/jianji-wordmark.svg");
 /// build.rs: name, version and licence of every third-party crate in this build, a crate a line.
 const CRATES: &str = include_str!(concat!(env!("OUT_DIR"), "/acknowledgements.tsv"));
 /// The app icon at 512 px (`assets/icon`), glossy: sharp at 112 points on a 2× screen. The
@@ -52,7 +52,7 @@ pub fn close(s: &mut App) {
     s.about.open = false;
 }
 
-/// The menu item's title, "About Darkline", in the current language.
+/// The menu item's title, "About 简记PDF", in the current language.
 pub fn title() -> &'static str {
     static TITLES: Mutex<Vec<(reader_i18n::Language, &'static str)>> = Mutex::new(Vec::new());
     let lang = reader_i18n::Language::current();
@@ -144,7 +144,7 @@ pub(crate) fn wordmark() -> &'static Icon {
     static ICON: OnceLock<Icon> = OnceLock::new();
     ICON.get_or_init(|| {
         let inner = WORDMARK.split_once('>').map_or("", |(_, rest)| rest).rsplit_once("</svg>").map_or("", |(body, _)| body);
-        Icon { name: "anomaly-wordmark", view: 1639.0, body: Box::leak(inner.replace("fill=\"white\"", "fill=\"currentColor\"").into_boxed_str()) }
+        Icon { name: "jianji-wordmark", view: 1639.0, body: Box::leak(inner.replace("fill=\"white\"", "fill=\"currentColor\"").into_boxed_str()) }
     })
 }
 

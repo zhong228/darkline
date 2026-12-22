@@ -108,7 +108,7 @@ if $opt; then
 fi
 # The worker and its model store beside the module, with the release service models are fetched
 # from (the app's name comes from brand.sh, never written here).
-sed "s|%OCR_MODEL_BASE%|https://anoma.ly/release/$LOWER/files/|g" \
+sed "s|%OCR_MODEL_BASE%|https://github.com/zhong228/release/$LOWER/files/|g" \
   "$web/ocr/ocr-storage.js" > "$out/ocr/ocr-storage.js"
 cp "$web/ocr/ocr-worker.js" "$web/ocr/ocr-bridge.js" "$out/ocr/"
 # Local plugin engine: a separate module loaded only inside one dedicated Web Worker per enabled

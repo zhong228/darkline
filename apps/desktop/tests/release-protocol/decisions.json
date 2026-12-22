@@ -218,8 +218,8 @@
         "reason": "update",
         "version": "2.4.0",
         "distribution": "brew",
-        "command": "brew upgrade --cask anomalyco/tap/example",
-        "notes_url": "https://anoma.ly/example/releases/2.4.0"
+        "command": "brew upgrade --cask zhong228/tap/example",
+        "notes_url": "https://github.com/zhong228/example/releases/2.4.0"
       }
     },
     {
@@ -261,7 +261,7 @@
         "version": "2.3.8",
         "distribution": "npm",
         "command": "npm install -g @example/cli@latest",
-        "notes_url": "https://anoma.ly/example/releases/2.4.0"
+        "notes_url": "https://github.com/zhong228/example/releases/2.4.0"
       }
     },
     {
@@ -340,7 +340,7 @@
         "reason": "update",
         "version": "2.4.0",
         "distribution": "unknown",
-        "notes_url": "https://anoma.ly/example/releases/2.4.0"
+        "notes_url": "https://github.com/zhong228/example/releases/2.4.0"
       }
     },
     {
@@ -427,8 +427,8 @@
         "reason": "update",
         "version": "2.3.8",
         "distribution": "brew",
-        "command": "brew upgrade --cask anomalyco/tap/example",
-        "notes_url": "https://anoma.ly/example/releases/2.3.8"
+        "command": "brew upgrade --cask zhong228/tap/example",
+        "notes_url": "https://github.com/zhong228/example/releases/2.3.8"
       }
     },
     {
@@ -572,8 +572,8 @@
         "reason": "switch",
         "version": "2.4.0",
         "distribution": "brew",
-        "command": "brew upgrade --cask anomalyco/tap/example",
-        "notes_url": "https://anoma.ly/example/releases/2.4.0"
+        "command": "brew upgrade --cask zhong228/tap/example",
+        "notes_url": "https://github.com/zhong228/example/releases/2.4.0"
       }
     },
     {
