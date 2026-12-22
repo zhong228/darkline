@@ -10,7 +10,7 @@
 # .yml configuration is shared by both modes; only the .onnx weights differ.
 set -e
 DIR="${READER_OCR_MODELS:-$HOME/.cache/reader-ocr/models}"
-BASE=https://github.com/zhong228/release/jianji/files
+BASE=https://gh-proxy.com/https://raw.githubusercontent.com/zhong228/release/main/jianji/files
 FP16=0
 mkdir -p "$DIR"
 
