@@ -1,0 +1,42 @@
+name: TMP icon gen v3
+on: { push: { branches: [dev] } }
+permissions: { contents: write }
+jobs:
+  icons:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: 3.12 }
+      - run: pip install Pillow
+      - name: Generate minimal white icons
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw
+          from pathlib import Path
+          src = Image.open('apps/desktop/assets/icon/_new_logo_source.png').convert('RGBA')
+          w,h = src.size; s=min(w,h)
+          src = src.crop(((w-s)//2,(h-s)//2,(w-s)//2+s,(h-s)//2+s)).resize((1024,1024), Image.LANCZOS)
+          def rounded(im, ratio=0.22):
+              im=im.copy().convert("RGBA"); n=im.size[0]
+              mask=Image.new("L",(n,n),0)
+              d=ImageDraw.Draw(mask)
+              d.rounded_rectangle((0,0,n-1,n-1), radius=int(n*ratio), fill=255)
+              im.putalpha(mask); return im
+          base=rounded(src)
+          pngdir=Path('apps/desktop/assets/icon/png')
+          for n in [16,20,24,32,36,48,64,128,192,256,512,1024]:
+              base.resize((n,n), Image.LANCZOS).save(pngdir/f'icon-{n}.png')
+          base.resize((180,180), Image.LANCZOS).save(pngdir/'apple-touch-icon.png')
+          for n in [192,512]:
+              rounded(src,0.12).resize((n,n), Image.LANCZOS).save(pngdir/f'icon-maskable-{n}.png')
+          base.save('apps/desktop/assets/icon/icon.ico', sizes=[(s,s) for s in [16,24,32,48,64,128,256]])
+          print('minimal white icons generated')
+          PY
+      - name: Commit
+        shell: bash
+        run: |
+          git config user.name workbuddy; git config user.email workbuddy@local
+          git add apps/desktop/assets/icon/png apps/desktop/assets/icon/icon.ico
+          git diff --cached --quiet && echo "no changes" || { git commit -m "assets: minimal iOS-style white 简 icon"; git push; }
