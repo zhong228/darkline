@@ -36,15 +36,23 @@ jobs:
             sha="${spec%%/*}"; name="${spec##*/}"; mkdir -p "models/$sha"
             curl -fsSL "https://github.com/zhong228/release/raw/main/jianji/files/$sha/$name" -o "models/$sha/$name"
           done
-      - name: Find first HELLO word box
-        shell: bash
-        run: |
-          ./target/debug/jianji.exe text scan.pdf --ocr force --detail words -f json > words.json || true
-          head -c 1200 words.json
       - name: Replace first HELLO only (--at)
         shell: bash
         run: |
-          ./target/debug/jianji.exe scan-edit scan.pdf --page 1 --at 150,335 --replace 合同 --font "Microsoft YaHei" --models models --output out.pdf
+          ./target/debug/jianji.exe words scan.pdf --ocr force > words.tsv
+          echo "=== recognised words ==="
+          cat words.tsv
+          AT=$(python3 -c "
+          for line in open('words.tsv'):
+              p = line.rstrip(chr(10)).split(chr(9))
+              if len(p) >= 7 and p[6].strip().upper() == 'HELLO':
+                  x = (float(p[1]) + float(p[3])) / 2
+                  y = (float(p[2]) + float(p[4])) / 2
+                  print(f'{x:.1f},{y:.1f}')
+                  break
+          ")
+          echo "=== clicking first HELLO at $AT ==="
+          ./target/debug/jianji.exe scan-edit scan.pdf --page 1 --at "$AT" --replace 合同 --font "Microsoft YaHei" --models models --output out.pdf
           echo "=== text after (single word) ==="
           ./target/debug/jianji.exe text out.pdf --ocr force -f plain | head -6
           echo "=== DONE ==="
