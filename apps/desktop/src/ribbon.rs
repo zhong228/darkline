@@ -68,7 +68,7 @@ pub fn ribbon(s: &App, k: &Kit) -> Option<El> {
         .children(TABS.iter().enumerate().map(|(i, tab)| {
             let name = tab.name;
             Button::new(name)
-                .variant(if i == active { ButtonVariant::Filled } else { ButtonVariant::GhostMuted })
+                .variant(if i == active { ButtonVariant::Submit } else { ButtonVariant::GhostMuted })
                 .control_size(ControlSize::Small)
                 .on_press(move |s: &mut App| s.ribbon_tab = i)
                 .build(k)
