@@ -24,29 +24,29 @@ struct Tab {
 /// WPS-like tabs, in WPS's order, mapped onto the commands this app actually has.
 const TABS: &[Tab] = &[
     Tab { name: "开始", groups: &[
-        Group { name: "编辑文字", ids: &["edit-text", "scan-edit", "text-box", "copy-text-box"] },
+        Group { name: "编辑文字", ids: &["edit-text", "scan-edit", "text-box", "copy-text-box", "edit-text-box"] },
         Group { name: "标注", ids: &["highlight", "underline", "strike-through", "note"] },
-        Group { name: "绘图与印章", ids: &["draw", "remove-last-mark", "sign", "stamps"] },
+        Group { name: "绘图与印章", ids: &["draw", "remove-last-mark", "sign", "stamps", "stamp"] },
     ]},
     Tab { name: "插入", groups: &[
-        Group { name: "插入对象", ids: &["image", "scan", "snapshot", "take-snapshot"] },
+        Group { name: "插入对象", ids: &["image", "scan", "snapshot", "take-snapshot", "snapshot-copy"] },
         Group { name: "页眉页脚", ids: &["header-footer", "number", "bookmark", "place-text-box", "insert"] },
     ]},
     Tab { name: "编辑", groups: &[
         Group { name: "内容", ids: &["edit-text", "text-box", "image", "crop", "redact"] },
-        Group { name: "清理与处理", ids: &["flatten", "remove-watermarks", "remove-metadata", "convert-to-greyscale", "repair-accessibility", "arrange-on-sheets"] },
+        Group { name: "清理与处理", ids: &["flatten", "flatten-forms-and-markup", "remove-watermarks", "remove-metadata", "convert-to-greyscale", "repair-accessibility", "arrange-on-sheets"] },
     ]},
     Tab { name: "页面", groups: &[
-        Group { name: "页面组织", ids: &["insert", "delete-selected", "extract", "split", "make-booklet"] },
+        Group { name: "页面组织", ids: &["insert", "delete-selected", "extract", "split", "make-booklet", "interleave", "interleave-reversed", "deinterleave", "select-odd-pages", "select-even-pages"] },
         Group { name: "旋转与裁剪", ids: &["crop", "rotate-left", "rotate-right", "reverse-pages", "cover-page", "add-margins", "trim-margins"] },
-        Group { name: "视图", ids: &["single-page", "two-pages", "page-grid"] },
+        Group { name: "视图", ids: &["single-page", "two-pages", "page-grid", "split-view", "dark-pages", "right-to-left"] },
     ]},
     Tab { name: "批注", groups: &[
         Group { name: "添加批注", ids: &["note", "highlight", "text-box"] },
-        Group { name: "管理批注", ids: &["show-notes", "next-note", "previous-note", "show-annotation-counts"] },
+        Group { name: "管理批注", ids: &["show-notes", "notes", "next-note", "previous-note", "show-annotation-counts"] },
     ]},
     Tab { name: "工具", groups: &[
-        Group { name: "文档", ids: &["print", "properties", "check-accessibility"] },
+        Group { name: "文档", ids: &["print", "properties", "check-accessibility", "outline-generate", "back", "forward"] },
         Group { name: "检查", ids: &["show-size-breakdown", "show-fonts", "show-colour-spaces", "show-attachments", "show-page-boxes"] },
     ]},
     Tab { name: "保护", groups: &[
