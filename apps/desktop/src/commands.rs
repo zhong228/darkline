@@ -841,7 +841,7 @@ fn table() -> Vec<Command> {
         item("Edit", msg::FIND_MENU, same("mod+f"), open_search).after_standard().doc(),
         // Off macOS Ctrl+H is Reading mode's (below); Ctrl+Shift+F, free, instead.
         item("Edit", msg::REPLACE_MENU, per("cmd+alt+f", "ctrl+shift+f", "ctrl+shift+f"), crate::edit::replace::toggle).after_standard().doc(),
-      plain("Edit", msg::SCAN_EDIT_TITLE, crate::edit::scan_edit::open).after_standard().id_("scan-edit").doc(),
+      plain("Edit", msg::SCAN_EDIT_TITLE, |s, _| crate::edit::scan_edit::open(s)).after_standard().id_("scan-edit").doc(),
         item("Edit", msg::FIND_NEXT, per("mod+g", "f3", "ctrl+g"), |s, _| s.next_hit(true)).after_standard().doc(),
         item("Edit", msg::FIND_PREVIOUS, per("mod+shift+g", "shift+f3", "ctrl+shift+g"), |s, _| s.next_hit(false)).after_standard().doc(),
         // Destructive items last, after a separator (DESIGN.md). ⌫ while pages are selected, in
