@@ -3120,3 +3120,18 @@ sig-diff-evidence = 驗證依據
 sig-diff-other = 其他變更
 setup-location = 安裝位置
 setup-browse = 瀏覽
+
+# Scan text replacement (UI)
+scan-edit-title = 替換掃描件文字
+scan-edit-about = 辨識本頁、覆蓋圖片上的舊文字，並在原位置寫入新文字。按平時儲存即可保留修改。
+scan-edit-find = 尋找
+scan-edit-replace = 替換為
+scan-edit-apply = 替換
+scan-edit-empty-find = 請輸入要尋找的文字。
+scan-edit-not-applied = 無法完成替換。
+scan-edit-not-applied-because = 無法替換：{ $error }
+scan-edit-not-found = 本頁未辨識到「{ $text }」。
+scan-edit-done = 已替換 { $count ->
+  [one] 1 處
+ *[other] { $count } 處
+}。
