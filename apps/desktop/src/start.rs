@@ -108,11 +108,12 @@ fn stroke_icon() -> &'static Icon {
     })
 }
 
-/// The stroke, `w` wide, in the ink at a whisper.
+/// The brand wordmark as a quiet watermark: the product's own name, not any upstream artwork.
 fn stroke(k: &Kit, dark: bool, w: f32) -> El {
     let h = (w * STROKE_ASPECT).ceil();
-    // Drawn on a square box (an icon's), the art centred in it: lifted by half the difference.
-    el().key("stroke").size(w, h).a11y_hidden().child(icon(stroke_icon(), w).color(k.c.text_base.alpha(if dark { 0.06 } else { 0.07 })).absolute(0.0, -(w - h) / 2.0))
+    let size = (h * 0.9).min(56.0);
+    el().key("stroke").h(h).w(w).items_center().justify_center().a11y_hidden()
+        .child(text(brand::NAME).font(rune::TextStyle::new(size, 700.0)).color(k.c.text_base.alpha(if dark { 0.10 } else { 0.12 })))
 }
 
 /// The maker's wordmark, as About's foot has it: dimmed until the pointer's on it; it links to the maker.
@@ -130,7 +131,7 @@ fn wordmark(s: &App, k: &Kit, dark: bool) -> El {
         .on_press(|_: &mut App, tx: &mut Tx| {
             let _ = tx.open_url(brand::MAKER_URL);
         })
-        .child(icon(crate::about::wordmark(), MAKER_W).color(k.c.text_base.alpha(alpha)).absolute(0.0, 0.0).a11y_hidden())
+        .child(text(brand::NAME).font(rune::TextStyle::new(15.0, 600.0)).color(k.c.text_base.alpha(alpha)).a11y_hidden())
 }
 
 // ---- No recent files ----
