@@ -624,7 +624,7 @@ pub fn toolbar(s: &App, k: &Kit) -> El {
         if crate::edit::can_redo(s) {
             lead = lead.child(
                 tool(&ic::OUTLINE_UNDO, t::redo(), crate::keymap::label("redo"))
-                    .mirror_in_rtl()
+                    .mirror_in_rtl(true)
                     .on_press(|s: &mut App| crate::edit::redo(s))
                     .build(k)
                     .key("redo").preserve_focus_on_press(true),
