@@ -201,6 +201,8 @@ pub enum Command {
     AccessibilityRepair(cmd::standards::AccessibilityRepairArgs),
     /// Scan into a PDF: one JSON event a page, straightened, cropped, turned upright, blank pages left out, each page black and white (lossless JBIG2), grey or colour (JPEG), its text recognised; `--session` keeps the pages for more runs (the backs, after a jam) until `--finish`; `scan devices` and `scan status` say what is there.
     Scan(cmd::scan::ScanArgs),
+    /// Replace text on a scanned (image-only) page: OCR, erase the old pixels, draw the new text.
+    ScanEdit(cmd::scan_edit::ScanEditArgs),
     /// EXPERIMENTAL: remove text, image pixels and annotations under areas or search matches, verified by re-extracting.
     Redact(cmd::redact::RedactArgs),
     // Agent
@@ -293,6 +295,7 @@ pub fn dispatch(c: &Command, g: &Global) -> Result<(), Fail> {
         Command::Replace(a) => cmd::edit::replace(a, g),
         Command::AccessibilityRepair(a) => cmd::standards::repair(a, g),
         Command::Scan(a) => cmd::scan::run(a, g),
+        Command::ScanEdit(a) => cmd::scan_edit::run(a, g),
         Command::Redact(a) => cmd::redact::run(a, g),
         Command::Plugin(a) => cmd::plugin::run(a, g),
         Command::Commands(a) => meta::commands(a, g),
