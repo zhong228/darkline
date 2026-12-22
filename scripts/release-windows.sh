@@ -2,10 +2,9 @@
 # Builds the Windows release for READER_WINDOWS_ARCH (x86_64, the default, or aarch64) from Git
 # Bash on Windows, as the Release workflow's build-windows jobs publish it,
 # into dist/ or <out>:
-#   <cli>-setup-<v>-windows-<x64|arm64>.exe    the per-user setup (apps/setup), the app and CLI inside it
-#   <cli>-<v>-windows-<x64|arm64>-portable.exe the same app alone, to run anywhere (src/portable.rs)
-#   <cli>-<v>-windows-<x64|arm64>.exe          the CLI alone, for scripts and agents
-#   install.sh, install.ps1, SHA256SUMS       the install scripts (macOS and Linux; Windows) and the checksums
+#   <cli>-setup-<v>-windows-<x64|arm64>.exe    the install version: per-user setup with the app and CLI (apps/setup)
+#   <cli>-<v>-windows-<x64|arm64>-portable.exe the quick version: the app alone, run anywhere (src/portable.rs)
+#   install.ps1, SHA256SUMS                    the Windows install script and checksums
 # Unsigned: Hex Authenticode-signs its executables and installers through Azure Artifact
 # Signing, which this release has no account for yet. READER_VERSION stamps
 # a release version first (scripts/set-crate-version.sh; CI does, and never commits it).
@@ -31,10 +30,9 @@ case "$arch" in
   *) echo "READER_WINDOWS_ARCH must be x86_64 or aarch64." >&2; exit 1 ;;
 esac
 triple="$arch-pc-windows-msvc"
-cli="$out/$CLI-$v-windows-$label.exe"
 setup="$out/$CLI-setup-$v-windows-$label.exe"
 portable="$out/$CLI-$v-windows-$label-portable.exe"
-rm -f "$cli" "$setup" "$portable" "$out/install.sh" "$out/install.ps1" "$out/SHA256SUMS"
+rm -f "$setup" "$portable" "$out/install.sh" "$out/install.ps1" "$out/SHA256SUMS"
 
 rustup target add "$triple" >&2
 # The app carries DXC (src/portable.rs), which DX12 compiles its shaders with (FXC otherwise,
@@ -65,7 +63,6 @@ if [ "$(uname -m)" = "$arch" ] || { [ "$arch" = aarch64 ] && [ "$(uname -m)" = a
   "$stage/$CLI.exe" --version | tr -d '\r' | grep -qxF "$CLI $v" || { echo "$CLI.exe is not version $v." >&2; exit 1; }
 fi
 
-cp "$stage/$CLI.exe" "$cli"
 # The portable app is the app itself: a portable marker beside it makes it one.
 cp "$stage/$APP.exe" "$portable"
 # The setup: the install folder (the app, the CLI in bin, the uninstaller), packed and compressed
