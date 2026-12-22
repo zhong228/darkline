@@ -27,7 +27,7 @@ const TABS: &[Tab] = &[
 ];
 
 /// The ribbon's height: the tab row plus one row of commands and its hairline.
-pub(crate) const RIBBON_H: f32 = 74.0;
+pub(crate) const RIBBON_H: f32 = 92.0;
 
 fn command(id: &str) -> Option<&'static Command> {
     commands::all().iter().find(|c| c.id() == id)
@@ -69,7 +69,7 @@ pub fn ribbon(s: &App, k: &Kit) -> Option<El> {
             let name = tab.name;
             Button::new(name)
                 .variant(if i == active { ButtonVariant::Submit } else { ButtonVariant::GhostMuted })
-                .control_size(ControlSize::Small)
+                .control_size(ControlSize::Large)
                 .on_press(move |s: &mut App| s.ribbon_tab = i)
                 .build(k)
                 .key(format!("ribbon-tab-{i}"))
