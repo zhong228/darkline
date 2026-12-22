@@ -612,6 +612,24 @@ pub fn toolbar(s: &App, k: &Kit) -> El {
     if let Some(tab) = s.tab()
         && tab.doc.is_some()
     {
+        // Undo / redo, always one click away at the left end (WPS quick-access style).
+        if crate::edit::can_undo(s) {
+            lead = lead.child(
+                tool(&ic::OUTLINE_UNDO, t::undo(), crate::keymap::label("undo"))
+                    .on_press(|s: &mut App| crate::edit::undo(s))
+                    .build(k)
+                    .key("undo").preserve_focus_on_press(true),
+            );
+        }
+        if crate::edit::can_redo(s) {
+            lead = lead.child(
+                tool(&ic::OUTLINE_UNDO, t::redo(), crate::keymap::label("redo"))
+                    .mirror_in_rtl()
+                    .on_press(|s: &mut App| crate::edit::redo(s))
+                    .build(k)
+                    .key("redo").preserve_focus_on_press(true),
+            );
+        }
         lead = lead.child(
             tool(&ic::SIDEBAR, t::sidebar(), crate::keymap::label("toggle-sidebar"))
                 .pressed(s.sidebar)
