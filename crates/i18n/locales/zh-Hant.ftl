@@ -3118,3 +3118,5 @@ sig-diff-locked = 已變更的鎖定欄位
 sig-diff-content = 頁面內容
 sig-diff-evidence = 驗證依據
 sig-diff-other = 其他變更
+setup-location = 安裝位置
+setup-browse = 瀏覽

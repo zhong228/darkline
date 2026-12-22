@@ -2825,6 +2825,8 @@ setup-tagline = A fast PDF reader
 # Linux: the desktop entry's GenericName, what kind of app it is in launchers (its Comment is setup-tagline).
 desktop-generic-name = PDF Reader
 setup-install = Install
+setup-location = Install location
+setup-browse = Browse
 setup-uninstall = Uninstall
 setup-try-again = Try again
 setup-close = Close

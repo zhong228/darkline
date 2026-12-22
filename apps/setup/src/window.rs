@@ -38,23 +38,28 @@ use windows::Win32::Graphics::Imaging::{
     CLSID_WICImagingFactory, GUID_ContainerFormatPng, GUID_WICPixelFormat32bppPBGRA, IWICImagingFactory, WICBitmapCacheOnLoad, WICBitmapDitherTypeNone, WICBitmapEncoderNoCache,
     WICBitmapPaletteTypeMedianCut, WICDecodeMetadataCacheOnDemand,
 };
-use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx};
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree};
+use windows::Win32::UI::Shell::{BIF_RETURNONLYFSDIRS, BROWSEINFOW, SHBrowseForFolderW, SHGetPathFromIDListW};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::SystemInformation::GetSystemTimeAsFileTime;
 use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
 use windows::Win32::UI::HiDpi::{AdjustWindowRectExForDpi, GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_ESCAPE, VK_RETURN, VK_SPACE, VK_TAB};
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{BOOL, HSTRING, Interface, PCWSTR, w};
+use windows::core::{BOOL, HSTRING, Interface, PCWSTR, PWSTR, w};
 use windows_numerics::Vector2;
 
 use crate::install::{self, Failure, NAME, Step};
 
 const W: f32 = 440.0;
-const H: f32 = 216.0;
+const H: f32 = 300.0;
 const PAD: f32 = 28.0;
 const ICON: f32 = 56.0;
 const BUTTON: D2D_RECT_F = D2D_RECT_F { left: PAD, top: H - PAD - 36.0, right: W - PAD, bottom: H - PAD };
+/// The install-location row: a label, the chosen folder in a field, and a Browse button.
+const LOC_LABEL_Y: f32 = 144.0;
+const LOC_FIELD: D2D_RECT_F = D2D_RECT_F { left: PAD, top: 164.0, right: W - PAD - 88.0, bottom: 192.0 };
+const LOC_BROWSE: D2D_RECT_F = D2D_RECT_F { left: W - PAD - 80.0, top: 164.0, right: W - PAD, bottom: 192.0 };
 const WM_STEP: u32 = WM_APP + 1;
 /// The pointer left the window (`TrackMouseEvent`'s message, which `windows` keeps elsewhere).
 const WM_MOUSELEAVE: u32 = 0x02A3;
@@ -126,6 +131,8 @@ struct Ui {
     phase: Phase,
     hover: bool,
     pressed: bool,
+    browse_hover: bool,
+    browse_pressed: bool,
     keyboard: bool,
     since: Instant,
     tx: Sender<Event>,
@@ -320,6 +327,8 @@ impl Ui {
                 phase: Phase::Idle,
                 hover: false,
                 pressed: false,
+                browse_hover: false,
+                browse_pressed: false,
                 keyboard: false,
                 since: Instant::now(),
                 tx,
@@ -477,6 +486,29 @@ impl Ui {
                 let l = self.layout(&m, 13.0, 400, W - 2.0 * PAD, 40.0, false)?;
                 rt.DrawTextLayout(Vector2 { X: PAD, Y: PAD + ICON + 14.0 }, &l, &brush(color)?, D2D1_DRAW_TEXT_OPTIONS_NONE);
             }
+            // Install location: a label, the chosen folder in a field, and a Browse button.
+            // Hidden while uninstalling (there is nothing to place) and while working.
+            if !self.uninstall {
+                let lab = self.layout(t::setup_location(), 12.0, 500, W - 2.0 * PAD, 18.0, false)?;
+                rt.DrawTextLayout(Vector2 { X: PAD, Y: LOC_LABEL_Y }, &lab, &brush(p.muted)?, D2D1_DRAW_TEXT_OPTIONS_NONE);
+                let f = LOC_FIELD;
+                rt.FillRoundedRectangle(&rr(f, 6.0), &brush(p.track)?);
+                rt.DrawRoundedRectangle(&rr(D2D_RECT_F { left: f.left + 0.5, top: f.top + 0.5, right: f.right - 0.5, bottom: f.bottom - 0.5 }, 5.5), &brush(p.border)?, 1.0, None);
+                let shown = self.root.to_string_lossy();
+                let path = self.layout(&shown, 12.0, 400, f.right - f.left - 16.0, f.bottom - f.top, false)?;
+                rt.DrawTextLayout(Vector2 { X: f.left + 8.0, Y: f.top + 4.0 }, &path, &brush(p.text)?, D2D1_DRAW_TEXT_OPTIONS_NONE);
+                let br = LOC_BROWSE;
+                rt.FillRoundedRectangle(&rr(br, 6.0), &brush(p.button)?);
+                if self.browse_pressed && self.browse_hover {
+                    rt.FillRoundedRectangle(&rr(br, 6.0), &brush(p.pressed)?);
+                } else if self.browse_hover {
+                    rt.FillRoundedRectangle(&rr(br, 6.0), &brush(p.hover)?);
+                }
+                let bl = self.layout(t::setup_browse(), 12.0, 500, br.right - br.left, br.bottom - br.top, false)?;
+                bl.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER)?;
+                bl.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)?;
+                rt.DrawTextLayout(Vector2 { X: br.left, Y: br.top }, &bl, &brush(p.ink)?, D2D1_DRAW_TEXT_OPTIONS_NONE);
+            }
             let b = BUTTON;
             let (bw, bh) = (b.right - b.left, b.bottom - b.top);
             match (&self.phase, self.label()) {
@@ -608,6 +640,40 @@ impl Ui {
         (BUTTON.left..=BUTTON.right).contains(&x) && (BUTTON.top..=BUTTON.bottom).contains(&y)
     }
 
+    /// Whether the pointer is over the Browse button (client coords at the window's scale).
+    fn over_browse(&self, lparam: LPARAM) -> bool {
+        let s = self.dpi() / 96.0;
+        let (x, y) = ((lparam.0 & 0xffff) as i16 as f32 / s, ((lparam.0 >> 16) & 0xffff) as i16 as f32 / s);
+        (LOC_BROWSE.left..=LOC_BROWSE.right).contains(&x) && (LOC_BROWSE.top..=LOC_BROWSE.bottom).contains(&y)
+    }
+
+    /// Opens the native folder picker; updates `root` when a folder is chosen.
+    fn choose_folder(&mut self) {
+        // SAFETY: the shell dialog is modal on this window's thread; the returned ITEMIDLIST
+        // is freed after its path is copied into a local buffer. `Default` leaves the unused
+        // BROWSEINFOW fields (pidlRoot, display buffer, callback) null.
+        unsafe {
+            let mut info = BROWSEINFOW {
+                hwndOwner: self.hwnd,
+                lpszTitle: w!("选择安装位置"),
+                ulFlags: BIF_RETURNONLYFSDIRS,
+                ..Default::default()
+            };
+            let pidl = SHBrowseForFolderW(&info);
+            if !pidl.is_null() {
+                let mut buf = [0u16; 260];
+                if SHGetPathFromIDListW(pidl, PWSTR(buf.as_mut_ptr())).as_bool() {
+                    let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+                    let chosen = String::from_utf16_lossy(&buf[..end]);
+                    if !chosen.is_empty() {
+                        self.root = std::path::PathBuf::from(chosen);
+                    }
+                }
+                CoTaskMemFree(Some(pidl as *const _));
+            }
+        }
+    }
+
     fn redraw(&self) {
         // SAFETY: asks for a paint of this window.
         let _ = unsafe { InvalidateRect(Some(self.hwnd), None, false) };
@@ -652,8 +718,10 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
                 }
                 WM_MOUSEMOVE => {
                     let over = ui.over_button(lparam) && ui.label().is_some();
-                    if over != ui.hover || ui.keyboard {
+                    let over_browse = !ui.uninstall && ui.over_browse(lparam);
+                    if over != ui.hover || over_browse != ui.browse_hover || ui.keyboard {
                         ui.hover = over;
+                        ui.browse_hover = over_browse;
                         ui.keyboard = false;
                         ui.redraw();
                     }
@@ -663,12 +731,17 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
                 }
                 WM_MOUSELEAVE => {
                     ui.hover = false;
+                    ui.browse_hover = false;
                     ui.redraw();
                     true
                 }
                 WM_LBUTTONDOWN => {
                     if ui.over_button(lparam) && ui.label().is_some() {
                         ui.pressed = true;
+                        SetCapture(hwnd);
+                        ui.redraw();
+                    } else if !ui.uninstall && ui.over_browse(lparam) {
+                        ui.browse_pressed = true;
                         SetCapture(hwnd);
                         ui.redraw();
                     }
@@ -680,6 +753,13 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
                         let _ = ReleaseCapture();
                         if ui.over_button(lparam) {
                             close = ui.press();
+                        }
+                        ui.redraw();
+                    } else if ui.browse_pressed {
+                        ui.browse_pressed = false;
+                        let _ = ReleaseCapture();
+                        if ui.over_browse(lparam) {
+                            ui.choose_folder();
                         }
                         ui.redraw();
                     }

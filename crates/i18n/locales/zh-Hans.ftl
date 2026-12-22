@@ -3102,3 +3102,5 @@ sig-diff-locked = 已更改的锁定字段
 sig-diff-content = 页面内容
 sig-diff-evidence = 验证依据
 sig-diff-other = 其他更改
+setup-location = 安装位置
+setup-browse = 浏览
