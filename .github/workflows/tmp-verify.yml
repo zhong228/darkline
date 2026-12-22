@@ -1,8 +1,10 @@
-# rebuild 1797935344
 name: TMP verify
 on: { push: { branches: [dev] } }
-jobs:/n  check:/n    runs-on: windows-latest
-    steps:/n      - uses: actions/checkout@v4
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with: { toolchain: 1.99.1 }
       - run: cargo check -p reader-desktop
