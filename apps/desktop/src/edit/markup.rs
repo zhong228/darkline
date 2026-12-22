@@ -801,6 +801,11 @@ pub fn on_drag(s: &mut App, d: &mut Drag, alt: bool, shift: bool) -> bool {
         Tool::Text => {
             if d.phase == Phase::Down {
                 super::text_edit::press(s, page, pt, alt);
+                // A scan has no content-stream text to hit: recognise the page and open the
+                // replace question with the clicked word already filled in (click-to-edit).
+                if s.edit.te.open.is_none() {
+                    super::scan_edit::open_at(s, page, pt);
+                }
             }
             true
         }
