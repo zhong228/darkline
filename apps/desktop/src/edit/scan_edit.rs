@@ -40,6 +40,36 @@ pub fn open(s: &mut App) {
     s.edit.scan_edit = State { open: true, page, tab: id, font, ..Default::default() };
 }
 
+/// The word under a page point, recognising the page first when needed. Returns its text and
+/// rectangle so a click on a scan can prefill the replace question with exactly that word.
+pub fn hit_word(s: &mut App, page: usize, pt: [f64; 2]) -> Option<(String, [f64; 4])> {
+    let doc = s.tab()?.doc.clone()?;
+    // Recognise synchronously so the words are in the text layer even on the first click.
+    let rec = s.ocr.recognizer();
+    rec.recognize(&doc, page, &reader_core::CancelToken::new());
+    let tp = doc.text_page(page).ok()?;
+    let i = tp.char_at(reader_core::Point::new(pt[0] as f32, pt[1] as f32))
+        .or_else(|| tp.char_near(reader_core::Point::new(pt[0] as f32, pt[1] as f32)))?;
+    let w = tp.word_of(i)?;
+    let text = tp.text_range(w.chars.clone()).trim().to_string();
+    if text.is_empty() { return None; }
+    let r = w.bbox;
+    Some((text, [r.x0 as f64, r.y0 as f64, r.x1 as f64, r.y1 as f64]))
+}
+
+/// Open the question with a clicked word already in the Find field (WPS-like: click the word,
+/// then change it). `page`/`pt` are page space.
+pub fn open_at(s: &mut App, page: usize, pt: [f64; 2]) -> bool {
+    let Some((word, _rect)) = hit_word(s, page, pt) else { return false };
+    let id = s.tab().map_or(0, |t| t.id);
+    let mut find = TextEdit::default();
+    find.text = word;
+    let mut font = TextEdit::default();
+    font.text = "Microsoft YaHei".into();
+    s.edit.scan_edit = State { open: true, page, tab: id, find, font, ..Default::default() };
+    true
+}
+
 /// The find/replace question, drawn as a dialog over the window.
 pub fn dialog(s: &App, k: &Kit, layer: &mut Vec<El>) {
     if !s.edit.scan_edit.open {
