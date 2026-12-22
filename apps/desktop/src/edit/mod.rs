@@ -21,6 +21,7 @@ pub mod pages;
 pub mod pdfa;
 pub mod picture;
 pub mod redact;
+pub mod scan_edit;
 pub(crate) mod reload;
 pub mod replace;
 pub mod sign;
@@ -209,6 +210,8 @@ pub struct Edit {
     pub nt: notes::State,
     /// Areas marked for redaction.
     pub rd: redact::State,
+    /// Replace text on a scanned page (OCR + erase + write).
+    pub scan_edit: scan_edit::State,
     /// The form field being filled.
     pub fm: forms::State,
     /// Compress, passwords, properties.
@@ -291,6 +294,7 @@ pub fn dialog_open(s: &App) -> bool {
 }
 
 pub fn dialogs(s: &App, k: &Kit, layer: &mut Vec<El>) {
+    scan_edit::dialog(s, k, layer);
     stamps::layers(s, k, layer);
     crop::layers(s, k, layer);
     document::layers(s, k, layer);
