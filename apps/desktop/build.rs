@@ -183,7 +183,8 @@ fn windows_resources(name: &str, maker: &str) {
         .collect::<Vec<_>>()
         .join(",");
     let script = format!(
-        r#"#include <winver.h>
+        r#"#pragma code_page(65001)
+#include <winver.h>
 1 ICON "{icon}"
 1 24 "{manifest}"
 1 VERSIONINFO
