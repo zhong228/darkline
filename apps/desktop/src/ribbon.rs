@@ -1,68 +1,73 @@
-//! The WPS-style ribbon: a row of tabs above the document, each tab showing its commands as a
-//! single, tidy band of labelled buttons grouped by what they do. It reuses the one command table
-//! (`commands.rs`), so a ribbon button runs exactly what the menu, palette and shortcut run. The
-//! ribbon adds no PDF logic: ids here are the real command ids; unknown ones are skipped.
+//! The WPS-style ribbon: a row of tabs above the document, each tab showing its commands as
+//! tidy groups with a small caption, so every action is visible without hunting through menus and
+//! nothing overflows the window. It reuses the one command table (`commands.rs`), so a ribbon
+//! button runs exactly what the menu, palette and shortcut run. Ids are real command ids; unknown
+//! ones are skipped.
 
 use crate::app::App;
 use crate::commands::{self, Command};
-use rune::{El, Tx, col, el, row};
+use rune::{El, Tx, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 
-/// A tab: its name and its commands in semantic groups (a vertical rule between groups).
+/// A group of commands under one caption.
+struct Group {
+    name: &'static str,
+    ids: &'static [&'static str],
+}
+
+/// A tab: its name and its groups.
 struct Tab {
     name: &'static str,
-    groups: &'static [&'static [&'static str]],
+    groups: &'static [Group],
 }
 
 /// WPS-like tabs, in WPS's order, mapped onto the commands this app actually has.
 const TABS: &[Tab] = &[
     Tab { name: "开始", groups: &[
-        &["edit-text", "scan-edit", "text-box", "copy-text-box"],
-        &["highlight", "underline", "strike-through", "note"],
-        &["draw", "remove-last-mark", "sign", "stamps"],
+        Group { name: "编辑文字", ids: &["edit-text", "scan-edit", "text-box", "copy-text-box"] },
+        Group { name: "标注", ids: &["highlight", "underline", "strike-through", "note"] },
+        Group { name: "绘图与印章", ids: &["draw", "remove-last-mark", "sign", "stamps"] },
     ]},
     Tab { name: "插入", groups: &[
-        &["image", "scan", "snapshot", "take-snapshot"],
-        &["header-footer", "number", "bookmark", "place-text-box", "insert"],
+        Group { name: "插入对象", ids: &["image", "scan", "snapshot", "take-snapshot"] },
+        Group { name: "页眉页脚", ids: &["header-footer", "number", "bookmark", "place-text-box", "insert"] },
     ]},
     Tab { name: "编辑", groups: &[
-        &["edit-text", "text-box", "image", "crop", "redact"],
-        &["flatten", "remove-watermarks", "remove-metadata", "convert-to-greyscale", "repair-accessibility", "arrange-on-sheets"],
+        Group { name: "内容", ids: &["edit-text", "text-box", "image", "crop", "redact"] },
+        Group { name: "清理与处理", ids: &["flatten", "remove-watermarks", "remove-metadata", "convert-to-greyscale", "repair-accessibility", "arrange-on-sheets"] },
     ]},
     Tab { name: "页面", groups: &[
-        &["insert", "delete-selected", "extract", "split", "make-booklet"],
-        &["crop", "rotate-left", "rotate-right", "reverse-pages", "cover-page", "add-margins", "trim-margins"],
-        &["single-page", "two-pages", "page-grid"],
+        Group { name: "页面组织", ids: &["insert", "delete-selected", "extract", "split", "make-booklet"] },
+        Group { name: "旋转与裁剪", ids: &["crop", "rotate-left", "rotate-right", "reverse-pages", "cover-page", "add-margins", "trim-margins"] },
+        Group { name: "视图", ids: &["single-page", "two-pages", "page-grid"] },
     ]},
     Tab { name: "批注", groups: &[
-        &["note", "highlight", "text-box"],
-        &["show-notes", "next-note", "previous-note", "show-annotation-counts"],
+        Group { name: "添加批注", ids: &["note", "highlight", "text-box"] },
+        Group { name: "管理批注", ids: &["show-notes", "next-note", "previous-note", "show-annotation-counts"] },
     ]},
     Tab { name: "工具", groups: &[
-        &["print", "properties", "check-accessibility"],
-        &["show-size-breakdown", "show-fonts", "show-colour-spaces", "show-attachments", "show-page-boxes"],
+        Group { name: "文档", ids: &["print", "properties", "check-accessibility"] },
+        Group { name: "检查", ids: &["show-size-breakdown", "show-fonts", "show-colour-spaces", "show-attachments", "show-page-boxes"] },
     ]},
     Tab { name: "保护", groups: &[
-        &["encrypt", "restrict-permissions", "redact", "flatten"],
-        &["sign", "signatures", "show-security", "remove-metadata"],
+        Group { name: "加密与擦除", ids: &["encrypt", "restrict-permissions", "redact", "flatten"] },
+        Group { name: "签名", ids: &["sign", "signatures", "show-security", "remove-metadata"] },
     ]},
     Tab { name: "转换", groups: &[
-        &["export-images", "export-embedded-images", "save-as-pdfa", "snapshot"],
-        &["merge-pdfs", "create-pdf-from-images", "reduce", "print"],
+        Group { name: "导出", ids: &["export-images", "export-embedded-images", "save-as-pdfa", "snapshot"] },
+        Group { name: "合并与优化", ids: &["merge-pdfs", "create-pdf-from-images", "reduce", "print"] },
     ]},
     Tab { name: "扫描件", groups: &[
-        &["scan", "rescan-pages", "stop-scanning"],
+        Group { name: "扫描", ids: &["scan", "rescan-pages", "stop-scanning"] },
     ]},
 ];
 
-/// The ribbon's height: a tab row, one band of commands, and rules.
-pub(crate) const RIBBON_H: f32 = 96.0;
+pub(crate) const RIBBON_H: f32 = 112.0;
 
 fn command(id: &str) -> Option<&'static Command> {
     commands::all().iter().find(|c| c.id() == id)
 }
 
-/// A command as a labelled ribbon button, when it can run now. Hidden, not greyed out.
 fn button(s: &App, k: &Kit, id: &str) -> Option<El> {
     let c = command(id)?;
     if !c.is_command() || !c.is_enabled(s) {
@@ -82,26 +87,34 @@ fn button(s: &App, k: &Kit, id: &str) -> Option<El> {
     Some(b.build(k).key(format!("ribbon-{id}")).preserve_focus_on_press(true))
 }
 
-/// A thin vertical rule between groups, inset from the band's top and bottom.
 fn rule(k: &Kit, key: &str) -> El {
-    el().key(key).w(1.0).h(28.0).mx(8.0).radius(0.5).fill(k.c.border_muted)
+    el().key(key).w(1.0).h(44.0).mx(10.0).radius(0.5).fill(k.c.border_muted)
 }
 
-/// The ribbon: tabs and the active tab's grouped commands, or nothing with no document open.
+/// One group: caption above a wrapped row of buttons.
+fn group(s: &App, k: &Kit, g: &Group, gi: usize) -> Option<El> {
+    let buttons: Vec<El> = g.ids.iter().filter_map(|id| button(s, k, id)).collect();
+    if buttons.is_empty() { return None; }
+    Some(
+        col().key(format!("ribbon-group-{gi}")).gap(2.0)
+            .child(text(g.name).font(k.ty.small).color(k.c.text_muted).px(2.0))
+            .child(row().gap(2.0).center_y().flex_wrap().children(buttons)),
+    )
+}
+
+/// The ribbon: tabs and the active tab's groups, wrapping so nothing overflows.
 pub fn ribbon(s: &App, k: &Kit) -> Option<El> {
     if !s.tab().is_some_and(|t| t.error.is_none() && t.doc.is_some()) {
         return None;
     }
     let active = s.ribbon_tab.min(TABS.len() - 1);
-    // Tabs: quiet text, the active one marked with an accent rule underneath.
     let tabs = row()
         .key("ribbon-tabs")
-        .gap(6.0)
+        .gap(4.0)
         .center_y()
         .px(14.0)
         .children(TABS.iter().enumerate().map(|(i, tab)| {
-            let name = tab.name;
-            Button::new(name)
+            Button::new(tab.name)
                 .variant(if i == active { ButtonVariant::Submit } else { ButtonVariant::GhostMuted })
                 .control_size(ControlSize::Large)
                 .on_press(move |s: &mut App| s.ribbon_tab = i)
@@ -109,21 +122,18 @@ pub fn ribbon(s: &App, k: &Kit) -> Option<El> {
                 .key(format!("ribbon-tab-{i}"))
                 .preserve_focus_on_press(true)
         }));
-    // One band of commands, grouped with vertical rules.
-    let mut band = row().key("ribbon-band").gap(2.0).center_y().px(12.0).py(4.0);
+    let mut band = row().key("ribbon-band").gap(2.0).items_start().px(12.0).py(4.0).flex_wrap();
     let groups = TABS[active].groups;
-    for (gi, group) in groups.iter().enumerate() {
-        if gi > 0 {
-            band = band.child(rule(k, &format!("ribbon-rule-{gi}")));
-        }
-        band = band.children(group.iter().filter_map(|id| button(s, k, id)));
+    for (gi, g) in groups.iter().enumerate() {
+        if gi > 0 { band = band.child(rule(k, &format!("ribbon-rule-{gi}"))); }
+        if let Some(e) = group(s, k, g, gi) { band = band.child(e); }
     }
     Some(
         col()
             .key("ribbon")
             .role("banner")
             .w_full()
-            .h(RIBBON_H)
+            .min_h(RIBBON_H)
             .child(tabs)
             .child(el().key("ribbon-tab-rule").w_full().h(1.0).mt(2.0).fill(k.c.border_muted))
             .child(band)
