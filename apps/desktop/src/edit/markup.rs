@@ -1548,6 +1548,7 @@ pub fn fill_swatch(f: Option<usize>, size: f32, k: &Kit) -> El {
 
 /// The colours, the note editor and the forms' and signatures' layers, in the window's layer.
 pub fn layers(s: &App, k: &Kit, layer: &mut Vec<El>) {
+    super::scan_edit::floating(s, k, layer);
     super::forms::layers(s, k, layer);
     super::sign::layers(s, k, layer);
     super::stamping::layers(s, k, layer);
@@ -1673,6 +1674,7 @@ pub fn overlay(s: &App, i: usize, z: f32, k: &Kit, mut e: El) -> El {
     let Some(sz) = tab.view.layout.sizes.get(i) else { return e };
     let (w, h) = (sz.w * z, sz.h * z);
     let mk = &s.edit.mk;
+    e = super::scan_edit::overlay(s, i, z, k, e);
     e = super::redact::overlay(s, i, z, paper, e);
     if let Some((p, pts)) = &mk.drawing
         && *p == i
