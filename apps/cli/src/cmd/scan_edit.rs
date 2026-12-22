@@ -9,13 +9,12 @@ use crate::cmd::draw::font_from;
 use crate::cmd::edit::{open, save_doc};
 use crate::cmd::ocr::{self, OcrMode, OcrOpts};
 use crate::input::Input;
-use crate::out::{Fail, print_json};
+use crate::out::Fail;
 use crate::secret::PasswordArgs;
-use crate::write::{WriteOpts, report};
+use crate::write::{WriteOpts, WriteReport, report};
 use clap::Args;
-use reader_core::{Rect, SearchOptions};
+use reader_core::SearchOptions;
 use reader_ops::edit::{self, Op};
-use std::collections::BTreeMap;
 
 #[derive(Args, Debug)]
 pub struct ScanEditArgs {
@@ -40,18 +39,22 @@ pub struct ScanEditArgs {
     pub font_file: Option<String>,
     #[arg(long, default_value_t = 0)]
     pub font_index: u32,
-    /// Font size, points. When 0, the height of the found text is used.
+    /// Font size, points. When 0, the found text's height is used.
     #[arg(long, default_value_t = 0.0)]
     pub size: f64,
-    /// A name (black, red...) or #rrggbb; default matches the page's black ink.
+    /// A name (black, red...) or #rrggbb.
     #[arg(long)]
     pub color: Option<String>,
     #[command(flatten)]
     pub password: PasswordArgs,
     #[command(flatten)]
     pub write: WriteOpts,
-    #[arg(long)]
-    pub json: bool,
+}
+
+/// Removes a temporary file when dropped (if it is still there).
+struct TmpFile(std::path::PathBuf);
+impl Drop for TmpFile {
+    fn drop(&mut self) { let _ = std::fs::remove_file(&self.0); }
 }
 
 pub fn run(a: &ScanEditArgs, g: &Global) -> Result<(), Fail> {
@@ -69,18 +72,19 @@ pub fn run(a: &ScanEditArgs, g: &Global) -> Result<(), Fail> {
     if hits.is_empty() {
         return Err(Fail::new("scan_edit_not_found", 3, format!("{:?} was not recognised on page {}", a.find, a.page)).hint("check the text with `jianji text --ocr force --detail words`"));
     }
-    // Match rectangles, merged when characters of one occurrence touch.
     let mut rects: Vec<[f64; 4]> = Vec::new();
     for h in &hits {
         for r in tp.range_rects(h.start..h.end) {
-            let rect = [r.x0 as f64 - 0.5, r.y0 as f64 - 0.5, r.x1 as f64 + 0.5, r.y1 as f64 + 0.5];
-            rects.push(rect);
+            rects.push([r.x0 as f64 - 0.5, r.y0 as f64 - 0.5, r.x1 as f64 + 0.5, r.y1 as f64 + 0.5]);
         }
     }
     let areas: Vec<(usize, Vec<[f64; 4]>)> = vec![(page, rects.clone())];
-    // Font and colour for the replacement.
     let font = font_from(&a.font, &a.font_file, a.font_index)?;
-    let color = match &a.color { Some(c) => crate::cmd::render::parse_color(c)?, None => [0.0, 0.0, 0.0] };
+    // parse_color is [u8;4] (RGBA); TextBox wants [f64;3] RGB.
+    let color: [f64; 3] = match &a.color {
+        Some(c) => { let v = crate::cmd::render::parse_color(c)?; [v[0] as f64 / 255.0, v[1] as f64 / 255.0, v[2] as f64 / 255.0] },
+        None => [0.0, 0.0, 0.0],
+    };
     let size = if a.size > 0.0 { a.size } else {
         rects.iter().map(|r| (r[3] - r[1]).max(1.0)).fold(f64::INFINITY, f64::min)
     };
@@ -92,37 +96,32 @@ pub fn run(a: &ScanEditArgs, g: &Global) -> Result<(), Fail> {
     // Draw the replacement at each box, top-left aligned, sized to the box.
     for r in &rects {
         let item = edit::fonts::TextBox {
-            text: a.replace.clone(),
-            rect: *r,
-            font: font.clone(),
-            size,
-            line_height: 1.0,
-            color,
-            opacity: 1.0,
-            align: edit::Align::Left,
-            rotate_deg: 0.0,
-            under: false,
-            ocg: None,
-            invisible: false,
-            letter_spacing: 0.0,
+            text: a.replace.clone(), rect: *r, font: font.clone(), size,
+            line_height: 1.0, color, opacity: 1.0, align: edit::Align::Left,
+            rotate_deg: 0.0, under: false, ocg: None, invisible: false, letter_spacing: 0.0,
         };
         doc.apply(Op::AddText { page, item }).map_err(Fail::from)?;
     }
     let out = a.write.target(&a.file, std::slice::from_ref(&a.file))?;
     let tmp = if out == "-" { reader_core::private::create_in(&std::env::temp_dir(), ".scanedit-", ".pdf") } else { reader_ops::pdf::durable::create_beside(std::path::Path::new(&out), "scanedit") }.map_err(Fail::write)?.0;
     let tmp_s = tmp.to_string_lossy().into_owned();
-    let _cleanup = crate::cmd::redact::TmpFile(tmp.clone());
+    let _cleanup = TmpFile(tmp.clone());
     let mut w = a.write.clone();
     w.dry_run = false;
     w.in_place = false;
     let keep = reader_ops::pdf::crypt::kept(doc.source(0)).map_err(Fail::from)?;
     let o = edit::SaveOptions { encrypt: keep, ..Default::default() };
-    let written = save_doc(&doc, &tmp_s, false, &w, o, n)?;
-    if a.json {
-        print_json(&serde_json::json!({"file": a.file, "page": a.page, "find": a.find, "replace": a.replace, "occurrences": hits.len(), "size": size, "written": written.path}));
-    } else {
-        println!("replaced {} occurrence(s) of {:?} on page {} with {:?}", hits.len(), a.find, a.page, a.replace);
+    let mut written = save_doc(&doc, &tmp_s, false, &w, o, n)?;
+    if !a.write.dry_run {
+        if out == "-" {
+            crate::out::emit(&std::fs::read(&tmp).map_err(|e| Fail::io(e.to_string()))?)?;
+        } else {
+            reader_ops::pdf::durable::replace(&tmp, std::path::Path::new(&out)).map_err(|e| Fail::io(format!("{out}: {e}")))?;
+        }
     }
-    report(&w, &written);
-    Ok(())
+    written.path = out;
+    let mut wr = WriteReport::new("scan-edit", vec![a.file.clone()], a.write.dry_run);
+    wr.outputs.push(written);
+    wr.details = serde_json::json!({"page": a.page, "find": a.find, "replace": a.replace, "occurrences": hits.len(), "size": size});
+    report(wr, g.json)
 }
