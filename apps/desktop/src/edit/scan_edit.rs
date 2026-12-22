@@ -22,6 +22,10 @@ pub struct State {
     /// Text to find and to write.
     pub find: TextEdit,
     pub replace: TextEdit,
+    /// The font family for the replacement (a system family such as 宋体 / SimSun / Microsoft YaHei).
+    pub font: TextEdit,
+    /// Font size in points; empty means "match the found text".
+    pub size: TextEdit,
     /// A message to show in the dialog (error or result).
     note: Option<String>,
 }
@@ -31,7 +35,9 @@ pub fn open(s: &mut App) {
     let Some(tab) = s.tab() else { return };
     let page = tab.view.vis.current;
     let id = tab.id;
-    s.edit.scan_edit = State { open: true, page, tab: id, ..Default::default() };
+    let mut font = TextEdit::default();
+    font.text = "Microsoft YaHei".into();
+    s.edit.scan_edit = State { open: true, page, tab: id, font, ..Default::default() };
 }
 
 /// The find/replace question, drawn as a dialog over the window.
@@ -53,6 +59,18 @@ pub fn dialog(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .on_edit(|s: &mut App| &mut s.edit.scan_edit.replace)
         .build(k)
         .key("scan-edit-replace");
+    let font = TextInput::new(&st.font)
+        .label(t::scan_edit_font().to_string())
+        .width(None)
+        .on_edit(|s: &mut App| &mut s.edit.scan_edit.font)
+        .build(k)
+        .key("scan-edit-font");
+    let size = TextInput::new(&st.size)
+        .label(t::scan_edit_size().to_string())
+        .width(None)
+        .on_edit(|s: &mut App| &mut s.edit.scan_edit.size)
+        .build(k)
+        .key("scan-edit-size");
     let actions = row()
         .w_full()
         .padding(16.0)
@@ -67,7 +85,7 @@ pub fn dialog(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .fit()
         .open(true)
         .on_close(|s: &mut App| s.edit.scan_edit.open = false);
-    d = d.child(col().key("scan-edit-fields").w_full().padding(16.0).gap(10.0).child(find).child(replace));
+    d = d.child(col().key("scan-edit-fields").w_full().padding(16.0).gap(10.0).child(find).child(replace).child(font).child(size));
     if let Some(note) = &st.note {
         d = d.child(row().w_full().padding(16.0).child(crate::chrome::inline_error("scan-edit-note", note.clone(), k).grow(1.0)));
     }
@@ -125,10 +143,18 @@ fn apply(s: &mut App) {
         s.edit.scan_edit.note = Some(s.edit.error.clone().unwrap_or_else(|| t::scan_edit_not_applied().to_string()));
         return;
     };
-    // A system CJK-capable font, so Chinese replacements survive. Helvetica is the fallback for
-    // Latin text; a system family covers characters the standard 14 can't draw.
-    let font = edit::FontSpec::System("Microsoft YaHei".into());
-    let size = rects.iter().map(|r| (r[3] - r[1]).max(1.0)).fold(f64::INFINITY, f64::min);
+    // The chosen system family (so Chinese and the original look survive); empty falls back to a
+    // standard font. A typed size overrides the found text's height.
+    let family = s.edit.scan_edit.font.text.trim();
+    let font = if family.is_empty() {
+        edit::FontSpec::Standard(edit::StandardFont::Helvetica)
+    } else {
+        edit::FontSpec::System(family.to_string())
+    };
+    let size = match s.edit.scan_edit.size.text.trim().parse::<f64>() {
+        Ok(v) if v > 0.0 => v,
+        _ => rects.iter().map(|r| (r[3] - r[1]).max(1.0)).fold(f64::INFINITY, f64::min),
+    };
     for r in &rects {
         let item = edit::fonts::TextBox {
             text: replace.clone(), rect: *r, font: font.clone(), size,
