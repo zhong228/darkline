@@ -16,12 +16,26 @@ jobs:
       - name: Make scan PDF
         shell: bash
         run: |
-          python3 -c "from PIL import Image,ImageDraw,ImageFont; im=Image.new(chr(82)+chr(71)+chr(66),(1240,1754),chr(119)+chr(104)+chr(105)+chr(116)+chr(101)); d=ImageDraw.Draw(im); f=ImageFont.truetype(chr(67)+chr(58)+chr(47)+chr(87)+chr(105)+chr(110)+chr(100)+chr(111)+chr(119)+chr(115)+chr(47)+chr(70)+chr(111)+chr(110)+chr(116)+chr(115)+chr(47)+chr(97)+chr(114)+chr(105)+chr(97)+chr(108)+chr(46)+chr(116)+chr(116)+chr(102),70); d.text((120,300),chr(72)+chr(69)+chr(76)+chr(76)+chr(79),fill=chr(98)+chr(108)+chr(97)+chr(99)+chr(107),font=f); im.save(chr(115)+chr(99)+chr(97)+chr(110)+chr(46)+chr(112)+chr(110)+chr(103))"
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw, ImageFont
+          im = Image.new("RGB", (1240, 1754), "white")
+          d = ImageDraw.Draw(im)
+          f = ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 72)
+          d.text((120, 300), "HELLO WORLD", fill="black", font=f)
+          im.save("scan.png")
+          PY
           ./target/debug/jianji.exe images-to-pdf scan.png -o scan.pdf --page-size a4
       - name: Download models
         shell: bash
         run: |
-          for spec in "d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e/PP-OCRv6_small_det.onnx" "193f435274bf9f0b5f71a929bbfbcf148282df7e633b34e7c373e8f44741b516/PP-OCRv6_small_det.yml" "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634/PP-OCRv6_small_rec.onnx" "ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1/PP-OCRv6_small_rec.yml"; do sha="${spec%%/*}"; name="${spec##*/}"; mkdir -p "models/$sha"; curl -fsSL "https://github.com/zhong228/release/raw/main/jianji/files/$sha/$name" -o "models/$sha/$name"; done
+          for spec in \
+            "d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e/PP-OCRv6_small_det.onnx" \
+            "193f435274bf9f0b5f71a929bbfbcf148282df7e633b34e7c373e8f44741b516/PP-OCRv6_small_det.yml" \
+            "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634/PP-OCRv6_small_rec.onnx" \
+            "ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1/PP-OCRv6_small_rec.yml"; do
+            sha="${spec%%/*}"; name="${spec##*/}"; mkdir -p "models/$sha"
+            curl -fsSL "https://github.com/zhong228/release/raw/main/jianji/files/$sha/$name" -o "models/$sha/$name"
+          done
       - name: Replace with Chinese (System font)
         shell: bash
         run: |
