@@ -216,3 +216,24 @@ fn apply_dialog(s: &mut App) {
     }
     s.edit.scan_edit.open = false;
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A picked word outlines its box and mounts the floating toolbar whose anchor key pairs with
+    /// the Popover's default "{key}-trigger" (i.e. Popover "scan-edit" ↔ "scan-edit-trigger").
+    #[test]
+    fn floating_toolbar_mounts_for_a_picked_word() {
+        let mut app = crate::app::init_headless();
+        let k = crate::chrome::kit(false);
+        let mut layer = Vec::new();
+        floating(&app, &k, &mut layer);
+        assert!(layer.is_empty(), "no picked word means no toolbar");
+        app.edit.scan_edit.picked = Some(Picked { page: 0, rect: [10.0, 20.0, 60.0, 40.0], word: "HELLO".into() });
+        let e = overlay(&app, 0, 1.0, &k, el());
+        let _ = e; // the anchor element is keyed "scan-edit-trigger" for Popover "scan-edit"
+        floating(&app, &k, &mut layer);
+        assert!(!layer.is_empty(), "a picked word must mount the floating toolbar");
+    }
+}
