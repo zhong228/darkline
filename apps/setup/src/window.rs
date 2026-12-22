@@ -46,7 +46,7 @@ use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
 use windows::Win32::UI::HiDpi::{AdjustWindowRectExForDpi, GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_ESCAPE, VK_RETURN, VK_SPACE, VK_TAB};
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{BOOL, HSTRING, Interface, PCWSTR, PWSTR, w};
+use windows::core::{BOOL, HSTRING, Interface, PCWSTR, w};
 use windows_numerics::Vector2;
 
 use crate::install::{self, Failure, NAME, Step};
@@ -662,7 +662,7 @@ impl Ui {
             let pidl = SHBrowseForFolderW(&info);
             if !pidl.is_null() {
                 let mut buf = [0u16; 260];
-                if SHGetPathFromIDListW(pidl, PWSTR(buf.as_mut_ptr())).as_bool() {
+                if SHGetPathFromIDListW(pidl, &mut buf).as_bool() {
                     let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
                     let chosen = String::from_utf16_lossy(&buf[..end]);
                     if !chosen.is_empty() {
