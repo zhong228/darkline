@@ -5079,3 +5079,5 @@ scan-edit-done = Replaced { $count ->
   [one] 1 occurrence
  *[other] { $count } occurrences
 }.
+scan-edit-font = Font family (e.g. SimSun, Microsoft YaHei)
+scan-edit-size = Size (pt, blank = match original)

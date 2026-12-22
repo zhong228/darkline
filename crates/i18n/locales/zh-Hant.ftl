@@ -3135,3 +3135,5 @@ scan-edit-done = 已替換 { $count ->
   [one] 1 處
  *[other] { $count } 處
 }。
+scan-edit-font = 字型（如 宋體、SimSun、Microsoft YaHei）
+scan-edit-size = 字級（點，留空=與原字一致）
