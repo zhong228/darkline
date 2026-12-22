@@ -1,0 +1,27 @@
+name: TMP release
+on: { push: { branches: [dev] } }
+permissions:
+  contents: write
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    env:
+      CI: ""
+      READER_VERIFY_INSTALL: "0"
+      READER_VERSION: "1.6.0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { toolchain: 1.99.1 }
+      - name: Build
+        shell: bash
+        run: bash scripts/release-windows.sh dist
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v1.6.0 dist/* \
+            --title "简记PDF 1.6.0 (测试版)" \
+            --notes "全新品牌与界面：独立图标、WPS 风格 Ribbon 工具栏、蓝色主题、全新启动页。修复 OCR 模型下载（改用自有镜像）。仅提供安装版与快捷版两个版本。基于 Rust/Rune，已与上游完全断开。" \
+            --prerelease
