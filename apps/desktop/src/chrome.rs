@@ -154,7 +154,7 @@ static CHEVRON_UP: Icon = Icon { name: "chevron-up", view: 16.0, body: r#"<path 
 pub fn viewport_in(window: (f32, f32), sidebar: bool, row: bool) -> [f32; 2] {
     let side = if sidebar { SIDEBAR_W + INSET } else { 2.0 * INSET };
     let row = if row { ROW_H } else { 0.0 };
-    [window.0 - side, window.1 - TITLEBAR_H - INSET - TOOLBAR_H - row - INSET]
+    [window.0 - side, window.1 - TITLEBAR_H - INSET - TOOLBAR_H - crate::ribbon::RIBBON_H - row - INSET]
 }
 
 /// The viewport's layout report arrives a frame after a window resize. The ordinary
@@ -1682,6 +1682,7 @@ pub fn frame(s: &App, k: &Kit, sidebar: bool, notes: bool, content: El) -> El {
         .clip_rounded(FRAME_RADIUS)
         // With no tab, or one that couldn't open (or is locked), there's nothing for the toolbar
         // to say.
+        .children(crate::ribbon::ribbon(s, k))
         .children(s.tab().is_some_and(|t| t.error.is_none()).then(|| toolbar(s, k)))
         .children(crate::edit::crop::row_el(s, k))
         .children(crate::scan::row_el(s, k))

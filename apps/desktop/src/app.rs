@@ -240,6 +240,8 @@ pub struct App {
     pub reading_docs: Vec<PathBuf>,
     /// The toolbar's group being customised, or its ▾ or ⋯ menu open (`tools::Custom`).
     pub custom: crate::tools::Custom,
+    /// The active WPS-style ribbon tab (`ribbon.rs`).
+    pub ribbon_tab: usize,
     /// The command palette (`palette.rs`).
     pub palette: crate::palette::Palette,
     /// Reading mode's image viewer.
@@ -517,6 +519,7 @@ pub fn init_with(headless: bool) -> App {
         folds: Vec::new(),
         reading_docs: Vec::new(),
         custom: Default::default(),
+        ribbon_tab: 0,
         palette: Default::default(),
         viewer: Default::default(),
         drop_hover: false,

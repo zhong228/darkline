@@ -1251,7 +1251,7 @@ mod tests {
 
         // Full window view at 1.5x fractional DPI (Windows 150% scaling).
         let win = (920.0_f32, 606.0_f32);
-        let mut state = app([win.0 - 16.0, win.1 - crate::chrome::TITLEBAR_H - 16.0 - crate::chrome::TOOLBAR_H]);
+        let mut state = app([win.0 - 16.0, win.1 - crate::chrome::TITLEBAR_H - 16.0 - crate::chrome::TOOLBAR_H - crate::ribbon::RIBBON_H]);
         state.scale = 1.5;
         let mut rt = rune::Runtime::new(state, crate::view, win, rune::Env::new(false, 1.5));
         let step = |rt: &mut rune::Runtime<App>| rt.frame(1.0 / 60.0);
