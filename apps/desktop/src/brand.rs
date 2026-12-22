@@ -15,8 +15,8 @@ pub const BUNDLE_ID: &str = "com.jianji.pdf";
 pub const ENV_PREFIX: &str = "READER";
 
 /// Where About's links go.
-pub const WEBSITE: &str = "https://github.com/zhong228/jianji";
-pub const SOURCE: &str = "https://github.com/zhong228/jianji";
+pub const WEBSITE: &str = "https://github.com/zhong228/darkline";
+pub const SOURCE: &str = "https://github.com/zhong228/darkline";
 
 /// Who makes it, as About's foot names it, and where its wordmark goes.
 pub const MAKER: &str = "简记PDF";

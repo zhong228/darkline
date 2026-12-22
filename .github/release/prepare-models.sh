@@ -6,7 +6,7 @@
 #
 # Runs in the unprivileged prepare job. Upstream files come from
 # MODELS_CACHE_DIR when it holds one with the pinned SHA-256, and from
-# their manifest URL otherwise: a release asset of zhong228/jianji, a
+# their manifest URL otherwise: a release asset of zhong228/darkline, a
 # private repository, so it is fetched with gh (GH_TOKEN in CI). A Python with
 # onnx and onnxconverter-common is needed only when the manifest has fp16 rows
 # (PYTHON selects it; the default is python3). Every file, whatever its kind, is checked against its
@@ -68,8 +68,8 @@ fetch_one() {
     cp -- "$src" "$part"
   else
     printf '  download: %s\n' "$url"
-    local rest=${url#https://github.com/zhong228/jianji/releases/download/}
-    gh release download "${rest%%/*}" --repo zhong228/jianji --pattern "${rest#*/}" --output "$part" ||
+    local rest=${url#https://github.com/zhong228/darkline/releases/download/}
+    gh release download "${rest%%/*}" --repo zhong228/darkline --pattern "${rest#*/}" --output "$part" ||
       die "Download failed: $url"
   fi
   check_hash "$part" "$want" "$filename"
@@ -95,7 +95,7 @@ PY
 # ---- the manifest ---------------------------------------------------------
 
 # Upstream files come only from releases of this repository, never a third party.
-https_re='^https://github\.com/zhong228/jianji/releases/download/[A-Za-z0-9._-]+/[A-Za-z0-9._+-]+$'
+https_re='^https://github\.com/zhong228/darkline/releases/download/[A-Za-z0-9._-]+/[A-Za-z0-9._+-]+$'
 targets=() filenames=() kinds=() shas=() sources=() source_shas=()
 declare -A seen_target=() seen_filename=()
 while IFS=$'\t' read -r target filename kind sha256 source source_sha256 || [ -n "${target:-}" ]; do
@@ -117,7 +117,7 @@ while IFS=$'\t' read -r target filename kind sha256 source source_sha256 || [ -n
   case "$kind" in
     upstream)
       [[ "$source" =~ $https_re ]] && [[ "$source" != *".."* ]] ||
-        die "$subdir/manifest.tsv: $target: source is not a release asset of zhong228/jianji: $source"
+        die "$subdir/manifest.tsv: $target: source is not a release asset of zhong228/darkline: $source"
       ;;
     fp16)
       [[ "$source" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]{0,199}$ ]] && [[ "$source" != *".."* ]] ||

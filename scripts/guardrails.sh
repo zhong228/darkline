@@ -95,8 +95,8 @@ english=$(git ls-files 'apps/desktop/src/*.rs' | xargs perl -CSD -ne '
   close ARGV if eof;')
 [ -z "$english" ] || fail "English written into the interface: add it to crates/i18n/locales/en.ftl and use reader_i18n::t" "$english"
 
-# 4. One Rune: every zhong228/rune dependency names the same rev.
-revs=$(git grep -h -o -E 'zhong228/rune"?, rev = "[0-9a-f]+' -- '*Cargo.toml' | sed 's/.*rev = "//' | sort -u)
+# 4. One Rune: every anomalyco/rune dependency names the same rev.
+revs=$(git grep -h -o -E 'anomalyco/rune"?, rev = "[0-9a-f]+' -- '*Cargo.toml' | sed 's/.*rev = "//' | sort -u)
 [ "$(printf '%s\n' "$revs" | grep -c .)" -le 1 ] || fail "more than one Rune rev" "$revs"
 
 # 5. No build output, and no benchmarks, tracked.
@@ -130,9 +130,9 @@ for c in $(sed -n 's/^\([a-z0-9_-]*\) = { path = "vendor\/.*/\1/p' Cargo.toml); 
   grep -q "^$c = { path = \"\.\./vendor/$c\" }" tear/Cargo.toml || fail "tear/Cargo.toml doesn't patch $c as the root does"
 done
 
-# 11. One Psychoscript: every zhong228/psychoscript dependency names the same rev (reader-js's,
+# 11. One Psychoscript: every anomalyco/psychoscript dependency names the same rev (reader-js's,
 # and a precompiled prelude's build must match it).
-ps=$(git grep -h -o -E 'zhong228/psychoscript"?, rev = "[0-9a-f]+' -- '*Cargo.toml' | sed 's/.*rev = "//' | sort -u)
+ps=$(git grep -h -o -E 'anomalyco/psychoscript"?, rev = "[0-9a-f]+' -- '*Cargo.toml' | sed 's/.*rev = "//' | sort -u)
 [ "$(printf '%s\n' "$ps" | grep -c .)" -le 1 ] || fail "more than one Psychoscript rev" "$ps"
 
 # 12. The browser app never carries OCR: text recognition is its own module (crates/ocr-wasm),
