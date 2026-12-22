@@ -1,7 +1,9 @@
 //! The WPS-style ribbon: a row of tabs above the toolbar, each tab showing its commands
-//! as labelled buttons in one place. It reuses the one command table (`commands.rs`), so a
-//! ribbon button runs exactly what the menu, palette and shortcut run. The ribbon adds no
-//! PDF logic: it is only a different way to reach the same commands.
+//! as labelled buttons in one place, so every action is visible without hunting through menus.
+//! It reuses the one command table (`commands.rs`), so a ribbon button runs exactly what the
+//! menu, palette and shortcut run. The ribbon adds no PDF logic: it is only a different way to
+//! reach the same commands. Ids here are the real command ids from `commands.rs`; unknown ones
+//! are skipped, so a rename never breaks the ribbon.
 
 use crate::app::App;
 use crate::commands::{self, Command};
@@ -14,20 +16,21 @@ struct Tab {
     ids: &'static [&'static str],
 }
 
-/// WPS-like tabs, mapped onto the commands this app already has.
+/// WPS-like tabs, mapped onto the commands this app already has, in WPS's order.
 const TABS: &[Tab] = &[
-    Tab { name: "开始", ids: &["select", "highlight", "note", "draw", "underline", "strike-through", "edit-text", "text-box", "remove-last-mark", "sign", "stamps"] },
-    Tab { name: "插入", ids: &["image", "header-footer", "number", "insert", "scan", "bookmark"] },
-    Tab { name: "批注", ids: &["note", "highlight", "show-notes", "next-note", "previous-note", "show-annotation-counts"] },
-    Tab { name: "页面", ids: &["crop", "rotate-left", "rotate-right", "extract", "split", "reverse-pages", "delete-selected", "insert"] },
-    Tab { name: "编辑", ids: &["reduce", "flatten", "redact", "convert-to-greyscale", "remove-watermarks", "remove-metadata", "repair-accessibility"] },
-    Tab { name: "视图", ids: &["single-page", "two-pages", "page-grid", "cover-page", "right-to-left", "find", "notes", "split-view"] },
-    Tab { name: "保护", ids: &["encrypt", "restrict-permissions", "sign", "verify", "show-security", "signatures"] },
-    Tab { name: "转换", ids: &["export-images", "export-embedded-images", "save-as-pdfa", "print", "snapshot", "merge-pdfs"] },
+    Tab { name: "开始", ids: &["highlight", "note", "draw", "underline", "strike-through", "edit-text", "text-box", "remove-last-mark", "sign", "stamps", "copy-text-box"] },
+    Tab { name: "插入", ids: &["image", "header-footer", "number", "insert", "scan", "bookmark", "place-text-box", "snapshot", "take-snapshot"] },
+    Tab { name: "编辑", ids: &["edit-text", "text-box", "image", "crop", "redact", "flatten", "remove-watermarks", "remove-metadata", "convert-to-greyscale", "repair-accessibility", "arrange-on-sheets"] },
+    Tab { name: "页面", ids: &["insert", "delete-selected", "extract", "split", "crop", "rotate-left", "rotate-right", "cover-page", "single-page", "two-pages", "page-grid", "reverse-pages", "add-margins", "trim-margins", "make-booklet"] },
+    Tab { name: "批注", ids: &["note", "highlight", "show-notes", "next-note", "previous-note", "show-annotation-counts", "copy-text-box", "text-box"] },
+    Tab { name: "工具", ids: &["print", "properties", "check-accessibility", "show-size-breakdown", "show-fonts", "show-colour-spaces", "show-attachments", "show-page-boxes"] },
+    Tab { name: "保护", ids: &["encrypt", "restrict-permissions", "sign", "signatures", "show-security", "redact", "remove-metadata", "flatten"] },
+    Tab { name: "转换", ids: &["export-images", "export-embedded-images", "save-as-pdfa", "print", "snapshot", "merge-pdfs", "create-pdf-from-images", "reduce"] },
+    Tab { name: "扫描件", ids: &["scan", "rescan-pages", "stop-scanning"] },
 ];
 
-/// The ribbon's height: the tab row plus one row of commands and its hairline.
-pub(crate) const RIBBON_H: f32 = 92.0;
+/// The ribbon's height: the tab row plus two rows of commands and its hairline.
+pub(crate) const RIBBON_H: f32 = 128.0;
 
 fn command(id: &str) -> Option<&'static Command> {
     commands::all().iter().find(|c| c.id() == id)
@@ -75,12 +78,13 @@ pub fn ribbon(s: &App, k: &Kit) -> Option<El> {
                 .key(format!("ribbon-tab-{i}"))
                 .preserve_focus_on_press(true)
         }));
-    let tools = row()
-        .key("ribbon-tools")
-        .gap(2.0)
-        .center_y()
-        .px(10.0)
-        .children(TABS[active].ids.iter().filter_map(|id| button(s, k, id)));
+    // Two rows of tools so more actions stay visible at once.
+    let ids = TABS[active].ids;
+    let split = (ids.len() + 1) / 2;
+    let row1 = row().key("ribbon-tools-1").gap(2.0).center_y().px(10.0)
+        .children(ids[..split].iter().filter_map(|id| button(s, k, id)));
+    let row2 = row().key("ribbon-tools-2").gap(2.0).center_y().px(10.0)
+        .children(ids[split..].iter().filter_map(|id| button(s, k, id)));
     Some(
         col()
             .key("ribbon")
@@ -88,7 +92,8 @@ pub fn ribbon(s: &App, k: &Kit) -> Option<El> {
             .w_full()
             .h(RIBBON_H)
             .child(tabs)
-            .child(tools)
+            .child(row1)
+            .child(row2)
             .child(el().key("ribbon-rule").w_full().h(1.0).fill(k.c.border_muted)),
     )
 }
