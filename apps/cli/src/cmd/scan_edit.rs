@@ -23,9 +23,13 @@ pub struct ScanEditArgs {
     /// The page (1-based).
     #[arg(short, long)]
     pub page: usize,
-    /// The text to find in the recognised page (case-insensitive).
+    /// The text to find in the recognised page (case-insensitive). Not needed with --at.
     #[arg(long, allow_hyphen_values = true)]
-    pub find: String,
+    pub find: Option<String>,
+    /// Replace only the single word at page-space point x,y (like clicking it in the app),
+    /// leaving every other occurrence of that word untouched. "x,y" in points.
+    #[arg(long, value_name = "X,Y")]
+    pub at: Option<String>,
     /// The replacement text.
     #[arg(long, allow_hyphen_values = true)]
     pub replace: String,
@@ -58,8 +62,8 @@ impl Drop for TmpFile {
 }
 
 pub fn run(a: &ScanEditArgs, g: &Global) -> Result<(), Fail> {
-    if a.find.is_empty() {
-        return Err(Fail::usage("--find can't be empty"));
+    if a.find.is_none() && a.at.is_none() {
+        return Err(Fail::usage("give --find <text> or --at <x,y>"));
     }
     let input = Input::open(&a.file, a.password.get()?)?;
     let core = input.doc()?;
@@ -68,14 +72,30 @@ pub fn run(a: &ScanEditArgs, g: &Global) -> Result<(), Fail> {
     // Recognise this page so its text layer carries word boxes.
     let _ = ocr::prepare(&core, &[page], OcrMode::Force, &a.ocr_opts)?;
     let tp = core.text_page(page)?;
-    let hits = tp.find(&a.find, SearchOptions::default());
-    if hits.is_empty() {
-        return Err(Fail::new("scan_edit_not_found", 3, format!("{:?} was not recognised on page {}", a.find, a.page)).hint("check the text with `jianji text --ocr force --detail words`"));
-    }
     let mut rects: Vec<[f64; 4]> = Vec::new();
-    for h in &hits {
-        for r in tp.range_rects(h.start..h.end) {
-            rects.push([r.x0 as f64 - 0.5, r.y0 as f64 - 0.5, r.x1 as f64 + 0.5, r.y1 as f64 + 0.5]);
+    let mut count = 0usize;
+    if let Some(at) = &a.at {
+        let xy: Vec<f64> = at.split(',').map(|s| s.trim().parse::<f64>()).collect::<Result<_, _>>()
+            .map_err(|_| Fail::usage("--at takes x,y in page points"))?;
+        if xy.len() != 2 { return Err(Fail::usage("--at takes x,y in page points")); }
+        let p = reader_core::Point::new(xy[0] as f32, xy[1] as f32);
+        let i = tp.char_at(p).or_else(|| tp.char_near(p))
+            .ok_or_else(|| Fail::new("scan_edit_not_found", 3, "no recognised word at that point"))?;
+        let w = tp.word_of(i).ok_or_else(|| Fail::new("scan_edit_not_found", 3, "no word at that point"))?;
+        let r = w.bbox;
+        rects.push([r.x0 as f64, r.y0 as f64, r.x1 as f64, r.y1 as f64]);
+        count = 1;
+    } else {
+        let find = a.find.as_deref().unwrap_or_default();
+        let hits = tp.find(find, SearchOptions::default());
+        if hits.is_empty() {
+            return Err(Fail::new("scan_edit_not_found", 3, format!("{find:?} was not recognised on page {}", a.page)).hint("check the text with `jianji text --ocr force --detail words`"));
+        }
+        count = hits.len();
+        for h in &hits {
+            for r in tp.range_rects(h.start..h.end) {
+                rects.push([r.x0 as f64 - 0.5, r.y0 as f64 - 0.5, r.x1 as f64 + 0.5, r.y1 as f64 + 0.5]);
+            }
         }
     }
     let areas: Vec<(usize, Vec<[f64; 4]>)> = vec![(page, rects.clone())];
@@ -91,7 +111,7 @@ pub fn run(a: &ScanEditArgs, g: &Global) -> Result<(), Fail> {
     let mut doc = open(&input, a.password.get()?)?;
     // Paint over the images under the found boxes, in white so the replacement reads clearly.
     let images = edit::redact::images_under(&doc, &areas).map_err(Fail::from)?;
-    let terms: Vec<String> = vec![a.find.clone()];
+    let terms: Vec<String> = a.find.clone().into_iter().collect();
     doc.apply(Op::Redact { areas: areas.clone(), images, fill: Some([1.0, 1.0, 1.0]), terms, remove_hidden: false }).map_err(Fail::from)?;
     // Draw the replacement at each box, top-left aligned, sized to the box.
     for r in &rects {
@@ -122,6 +142,6 @@ pub fn run(a: &ScanEditArgs, g: &Global) -> Result<(), Fail> {
     written.path = out;
     let mut wr = WriteReport::new("scan-edit", vec![a.file.clone()], a.write.dry_run);
     wr.outputs.push(written);
-    wr.details = serde_json::json!({"page": a.page, "find": a.find, "replace": a.replace, "occurrences": hits.len(), "size": size});
+    wr.details = serde_json::json!({"page": a.page, "find": a.find, "replace": a.replace, "occurrences": count, "size": size});
     report(wr, g.json)
 }
