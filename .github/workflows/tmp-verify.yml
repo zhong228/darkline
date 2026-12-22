@@ -1,0 +1,14 @@
+name: TMP verify
+on:
+  push:
+    branches: [dev]
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.99.1
+      - name: Check desktop
+        run: cargo check -p reader-desktop
