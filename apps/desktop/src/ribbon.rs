@@ -18,7 +18,7 @@ struct Tab {
 
 /// WPS-like tabs, mapped onto the commands this app already has, in WPS's order.
 const TABS: &[Tab] = &[
-    Tab { name: "开始", ids: &["highlight", "note", "draw", "underline", "strike-through", "edit-text", "text-box", "remove-last-mark", "sign", "stamps", "copy-text-box"] },
+    Tab { name: "开始", ids: &["highlight", "note", "draw", "underline", "strike-through", "edit-text", "scan-edit", "text-box", "remove-last-mark", "sign", "stamps", "copy-text-box"] },
     Tab { name: "插入", ids: &["image", "header-footer", "number", "insert", "scan", "bookmark", "place-text-box", "snapshot", "take-snapshot"] },
     Tab { name: "编辑", ids: &["edit-text", "text-box", "image", "crop", "redact", "flatten", "remove-watermarks", "remove-metadata", "convert-to-greyscale", "repair-accessibility", "arrange-on-sheets"] },
     Tab { name: "页面", ids: &["insert", "delete-selected", "extract", "split", "crop", "rotate-left", "rotate-right", "cover-page", "single-page", "two-pages", "page-grid", "reverse-pages", "add-margins", "trim-margins", "make-booklet"] },
