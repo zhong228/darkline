@@ -21,6 +21,7 @@ pub mod redact;
 pub mod repair;
 pub mod render;
 pub mod scan;
+pub mod scan_edit;
 pub mod script;
 pub mod search;
 pub mod sign;
