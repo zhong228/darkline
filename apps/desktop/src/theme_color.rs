@@ -41,8 +41,8 @@ pub struct ThemeColor {
     pub accent_dark: &'static str,
 }
 
-/// The colour a fresh install has: Verdigris, `ALL`'s first.
-pub const DEFAULT: usize = 1;
+/// The colour a fresh install has: Harbor blue, the WPS-like blue in `ALL`.
+pub const DEFAULT: usize = 2;
 
 /// The setting's value for Black and white, no theme colour.
 const BLACK_AND_WHITE: &str = "black-and-white";
