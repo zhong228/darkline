@@ -1,0 +1,29 @@
+name: TMP release
+on:
+  push:
+    branches: [dev]
+permissions:
+  contents: write
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    env:
+      CI: ""
+      READER_VERIFY_INSTALL: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.99.1
+      - name: Build Windows release
+        shell: bash
+        run: bash scripts/release-windows.sh dist
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v1.5.0 dist/* \
+            --title "简记PDF 1.5.0 (测试版)" \
+            --notes "首个测试版。Windows 安装器可选择安装位置；PDF 页顶部为 WPS 风格 Ribbon 工具栏。基于 Rust/Rune，已与上游完全独立。" \
+            --prerelease
