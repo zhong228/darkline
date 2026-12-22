@@ -101,20 +101,13 @@ pub fn ribbon(s: &App, k: &Kit) -> Option<El> {
         .px(14.0)
         .children(TABS.iter().enumerate().map(|(i, tab)| {
             let name = tab.name;
-            col().key(format!("ribbon-tab-{i}"))
-                .gap(3.0)
-                .items_center()
-                .child(
-                    el().key(format!("ribbon-tab-label-{i}"))
-                        .on_press(move |s: &mut App| s.ribbon_tab = i)
-                        .child(rune::text(name)
-                            .font(if i == active { k.ty.ui_medium } else { k.ty.ui })
-                            .color(if i == active { k.c.text_base } else { k.c.text_muted }))
-                        .px(4.0)
-                        .py(2.0)
-                )
-                .child(el().key(format!("ribbon-tab-mark-{i}")).w(20.0).h(2.0).radius(1.0)
-                    .fill(if i == active { k.c.bg_accent } else { k.c.bg_base.transparent() }))
+            Button::new(name)
+                .variant(if i == active { ButtonVariant::Submit } else { ButtonVariant::GhostMuted })
+                .control_size(ControlSize::Large)
+                .on_press(move |s: &mut App| s.ribbon_tab = i)
+                .build(k)
+                .key(format!("ribbon-tab-{i}"))
+                .preserve_focus_on_press(true)
         }));
     // One band of commands, grouped with vertical rules.
     let mut band = row().key("ribbon-band").gap(2.0).center_y().px(12.0).py(4.0);
