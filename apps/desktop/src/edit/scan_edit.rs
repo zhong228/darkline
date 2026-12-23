@@ -353,7 +353,6 @@ pub fn page_edit_bar(s: &App, k: &Kit) -> Option<El> {
     let font_at = b.map(|b| b.font).unwrap_or(s.edit.scan_edit.font);
     let bold_at = b.map(|b| b.bold).unwrap_or(s.edit.scan_edit.bold);
     let colour_at = b.map(|b| b.colour).unwrap_or(s.edit.scan_edit.colour);
-    let size_at = b.map(|b| b.size).unwrap_or_else(|| box_size_from_edit(s));
     let bump = |delta: f64| move |s: &mut App| {
         apply_style_to_selected(s, |b| b.size = (b.size + delta).clamp(6.0, 72.0));
         let v = s.edit.scan_edit.size.text.trim().parse::<f64>().unwrap_or(12.0);
@@ -494,10 +493,14 @@ pub fn on_drag(s: &mut App, page: usize, pt: [f64; 2], d: &Drag) -> bool {
     sync_tab(s);
     let z = s.tab().map_or(1.0, |t| t.view.layout.zoom);
     // Whole-page WPS edit mode takes priority over single-word picking.
-    if let Some(m) = s.edit.scan_edit.mode.as_mut() {
-        if m.page != page { return false; }
+    if s.edit.scan_edit.mode.as_ref().is_some_and(|m| m.page == page) {
         let room = page_room(s, page);
-        return match d.phase {
+        let (cur_font, cur_size, cur_bold, cur_colour) = {
+            let st = &s.edit.scan_edit;
+            (st.font, box_size_from_edit(s), st.bold, st.colour)
+        };
+        let mut m = s.edit.scan_edit.mode.take().unwrap();
+        let res = match d.phase {
             Phase::Down => {
                 if m.adding {
                     m.adding = false;
@@ -505,36 +508,30 @@ pub fn on_drag(s: &mut App, page: usize, pt: [f64; 2], d: &Drag) -> bool {
                     let mut te = TextEdit::default();
                     te.focused = true;
                     m.boxes.push(EditBox { rect, origin: rect, text: String::new(), original: String::new(),
-                        font: s.edit.scan_edit.font, size: box_size_from_edit(s),
-                        bold: s.edit.scan_edit.bold, colour: s.edit.scan_edit.colour, editing: Some(te) });
+                        font: cur_font, size: cur_size, bold: cur_bold, colour: cur_colour, editing: Some(te) });
                     m.selected = m.boxes.len() - 1;
-                    return true;
+                    true
+                } else {
+                    for b in &mut m.boxes {
+                        if let Some(te) = b.editing.as_ref() { b.text = te.text.clone(); }
+                    }
+                    if let Some(h) = handle_at(&m.boxes[m.selected].rect, pt, z) {
+                        let start = m.boxes[m.selected].rect;
+                        m.grab = Some(Grab { page, from: pt, start, rect: start, handle: Some(h), room, going: false });
+                        true
+                    } else if let Some(i) = m.boxes.iter().position(|b| inside(&b.rect, pt, z)) {
+                        m.selected = i;
+                        let mut te = TextEdit::new(m.boxes[i].text.clone());
+                        te.focused = true;
+                        m.boxes[i].editing = Some(te);
+                        let start = m.boxes[i].rect;
+                        m.grab = Some(Grab { page, from: pt, start, rect: start, handle: None, room, going: false });
+                        true
+                    } else {
+                        for b in &mut m.boxes { b.editing = None; }
+                        false
+                    }
                 }
-                // A handle of the selected box resizes; a press inside any box selects and moves it.
-                if let Some(h) = handle_at(&m.boxes[m.selected].rect, pt, z) {
-                    let start = m.boxes[m.selected].rect;
-                    m.grab = Some(Grab { page, from: pt, start, rect: start, handle: Some(h), room, going: false });
-                    return true;
-                }
-                if let Some(te) = m.boxes[m.selected].editing.as_ref() {
-                    m.boxes[m.selected].text = te.text.clone();
-                }
-                if let Some(i) = m.boxes.iter().position(|b| inside(&b.rect, pt, z)) {
-                    m.selected = i;
-                    let mut te = TextEdit::new(m.boxes[i].text.clone());
-                    te.focused = true;
-                    m.boxes[i].editing = Some(te);
-                    let first = m.boxes[i].clone();
-                    sync_style_from(&mut s.edit.scan_edit, &first);
-                    let start = first.rect;
-                    m.grab = Some(Grab { page, from: pt, start, rect: start, handle: None, room, going: false });
-                    return true;
-                }
-                // Blank space: stop inline typing, keep edit mode open.
-                for b in &mut m.boxes {
-                    if let Some(te) = b.editing.take() { b.text = te.text; }
-                }
-                false
             }
             Phase::Move => {
                 if let Some(g) = m.grab.as_mut() {
@@ -543,20 +540,23 @@ pub fn on_drag(s: &mut App, page: usize, pt: [f64; 2], d: &Drag) -> bool {
                         g.rect = moved_rect(&g.start, g.handle, g.from, pt, g.room);
                         m.boxes[m.selected].rect = g.rect;
                     }
-                    return true;
+                    true
+                } else {
+                    m.hover_handle = handle_at(&m.boxes[m.selected].rect, pt, z)
+                        .or_else(|| m.boxes.iter().position(|b| inside(&b.rect, pt, z)).map(|_| 8));
+                    false
                 }
-                m.hover_handle = handle_at(&m.boxes[m.selected].rect, pt, z)
-                    .or_else(|| m.boxes.iter().position(|b| inside(&b.rect, pt, z)).map(|_| 8));
-                false
             }
             Phase::Up => {
-                let Some(g) = m.grab.take() else { return false };
+                let Some(g) = m.grab.take() else { false };
                 if g.going && super::sign::moved(g.rect, g.start, z) {
                     m.boxes[m.selected].rect = g.rect;
                 }
                 true
             }
         };
+        s.edit.scan_edit.mode = Some(m);
+        return res;
     }
     if s.edit.mk.tool != Tool::Text { return false; }
     match d.phase {
@@ -1016,7 +1016,9 @@ mod tests {
         let e = overlay(&app, 0, 1.0, &k, el());
         assert_eq!(e.children.len(), 2 + 8, "two boxes plus 8 handles for the selected one");
         assert!(page_edit_bar(&app, &k).is_some(), "contextual edit bar replaces the ribbon");
-        assert!(floating(&app, &k, &mut Vec::new()).is_none() || true);
+        let mut layer = Vec::new();
+        floating(&app, &k, &mut layer);
+        assert!(layer.is_empty(), "page-edit mode uses the contextual bar, not a popover");
         apply_style_to_selected(&mut app, |b| { b.text = "改好".into(); b.font = 2; b.bold = true; });
         let m = app.edit.scan_edit.mode.as_ref().unwrap();
         assert_eq!(m.boxes[0].text, "改好");
