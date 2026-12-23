@@ -52,7 +52,7 @@ const TABS: &[Tab] = &[
         Group { name: "签名", ids: &["sign", "signatures"] },
     ]},
     Tab { name: "转换", groups: &[
-        Group { name: "导出", ids: &["export-images", "export-embedded-images", "save-as-pdfa", "save-as-pdf", "snapshot"] },
+        Group { name: "导出", ids: &["export-images", "export-embedded-images", "save-as-pdfa", "save-as-pdf"] },
         Group { name: "合并与优化", ids: &["merge-pdfs", "create-pdf-from-images", "reduce"] },
     ]},
     Tab { name: "扫描件", groups: &[
