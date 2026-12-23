@@ -1,13 +1,16 @@
 //! Click-to-edit on a scanned (image-only) page, following WPS PDF's interaction: OCR the page,
-//! click a word to outline it in place, and show a floating toolbar with the replacement text,
-//! font family, size, bold and colour. Applying erases only that word's image pixels and draws the
-//! replacement in its box. One word at a time — never a document-wide find-and-replace. The Op
-//! chain is the same one the CLI's `scan-edit` runs.
+//! click a word to outline it in place, move or resize its 8-handle frame, and use the floating
+//! toolbar for the replacement text, font family, size, bold and colour. Applying erases only that
+//! word's pixels and draws the replacement in its box. Every replacement is kept in `State::edits`
+//! (OCR-Flow's region model), so clicking a word already changed opens it again with its own text
+//! and style instead of depending on a stale OCR cache. The Op chain is the same one the CLI's
+//! `scan-edit` runs.
 
 use crate::app::App;
+use crate::edit::markup::Tool;
 use reader_i18n::t;
 use reader_ops::edit::{self, Op, OpResult};
-use rune::{self, Color, El, TextEdit, Tx, col, el, row, text};
+use rune::{self, Color, Cursor, Drag, El, Phase, TextEdit, Tx, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Dialog, Kit, Placement, Popover, TextInput};
 
 /// Common Chinese document fonts, shown by their familiar names and mapped to system families.
@@ -23,6 +26,28 @@ const COLOURS: &[(&str, [f64; 3])] = &[
     ("红", [0.80, 0.12, 0.12]),
     ("蓝", [0.12, 0.25, 0.70]),
 ];
+/// Inner width of the floating toolbar (the Popover adds its own 12 pt padding around it).
+/// Every row uses this exact width so no button can spill past the Popover's edge.
+const FLOAT_W: f32 = 348.0;
+/// Size of the 8 selection handles in screen points.
+const HANDLE: f32 = 8.0;
+/// Pointer travel (screen points) before a press becomes a drag.
+const DRAG: f64 = 4.0;
+/// Smallest box the person can resize to, in page points.
+const MIN_BOX: f64 = 12.0;
+
+/// One replacement written by this tool, so it can be picked and changed again.
+#[derive(Clone)]
+pub struct EditEntry {
+    pub id: u64,
+    pub page: usize,
+    pub rect: [f64; 4],
+    pub text: String,
+    pub font: usize,
+    pub size: f64,
+    pub bold: bool,
+    pub colour: usize,
+}
 
 /// The single word picked on the page, in page space.
 #[derive(Clone)]
@@ -30,6 +55,19 @@ pub struct Picked {
     pub page: usize,
     pub rect: [f64; 4],
     pub word: String,
+    /// `Some(id)` when this box is one of our replacements (re-editing).
+    pub edit: Option<u64>,
+}
+
+struct Grab {
+    page: usize,
+    from: [f64; 2],
+    start: [f64; 4],
+    rect: [f64; 4],
+    /// 0..7 for one of the 8 resize handles, `None` to move the whole box.
+    handle: Option<usize>,
+    room: [f64; 4],
+    going: bool,
 }
 
 #[derive(Default)]
@@ -53,6 +91,13 @@ pub struct State {
     find: TextEdit,
     replace: TextEdit,
     note: Option<String>,
+    /// Replacements written in this tab, for re-editing and dragging.
+    edits: Vec<EditEntry>,
+    next_id: u64,
+    tab: Option<u64>,
+    grab: Option<Grab>,
+    /// 0..7 for a resize handle under the pointer, 8 for the box body, `None` for outside.
+    hover: Option<usize>,
 }
 
 /// Convert the OCR box height to a matching point size. OCR boxes include leading and padding,
@@ -61,10 +106,46 @@ fn fit_size(rect: [f64; 4]) -> f64 {
     ((rect[3] - rect[1]) * 0.72).round().clamp(6.0, 72.0)
 }
 
-/// The word under a page-space point, recognising the page first when needed. Only accepts a
-/// point actually on a recognised character (within a small 8 pt tolerance), so clicking outside
-/// the page or in blank margins never picks a word.
+/// Keep the edit registry on the tab it belongs to; switching tabs never shows another tab's boxes.
+fn sync_tab(s: &mut App) {
+    let id = s.tab().map(|t| t.id);
+    if s.edit.scan_edit.tab == id { return; }
+    let st = &mut s.edit.scan_edit;
+    st.tab = id;
+    st.edits.clear();
+    st.picked = None;
+    st.grab = None;
+    st.hover = None;
+}
+
+/// Clear the edit registry: undo/redo replaces the Op chain, so the boxes it wrote may be gone.
+pub fn invalidate(s: &mut App) {
+    let st = &mut s.edit.scan_edit;
+    st.edits.clear();
+    st.picked = None;
+    st.grab = None;
+    st.hover = None;
+}
+
+/// A replacement written by this tool whose box contains `pt`.
+fn hit_edit(s: &App, page: usize, pt: [f64; 2]) -> Option<Picked> {
+    let st = &s.edit.scan_edit;
+    let z = s.tab().map_or(1.0, |t| t.view.layout.zoom);
+    let tol = (6.0 / z) as f64;
+    let e = st.edits.iter().rev().find(|e| {
+        e.page == page
+            && pt[0] >= e.rect[0] - tol && pt[0] <= e.rect[2] + tol
+            && pt[1] >= e.rect[1] - tol && pt[1] <= e.rect[3] + tol
+    })?;
+    Some(Picked { page, rect: e.rect, word: e.text.clone(), edit: Some(e.id) })
+}
+
+/// The word under a page-space point: our own replacements first (so re-editing always works),
+/// then the OCR text layer. Only accepts a point actually on a recognised character or within an
+/// 8 pt tolerance, so clicking outside the page or in blank margins never picks a word.
 pub fn hit_word(s: &mut App, page: usize, pt: [f64; 2]) -> Option<Picked> {
+    sync_tab(s);
+    if let Some(p) = hit_edit(s, page, pt) { return Some(p); }
     let doc = s.tab()?.doc.clone()?;
     let rec = s.ocr.recognizer();
     rec.recognize(&doc, page, &reader_core::CancelToken::new());
@@ -82,7 +163,7 @@ pub fn hit_word(s: &mut App, page: usize, pt: [f64; 2]) -> Option<Picked> {
     let word = tp.text_range(w.chars.clone()).trim().to_string();
     if word.is_empty() { return None; }
     let r = w.bbox;
-    Some(Picked { page, rect: [r.x0 as f64, r.y0 as f64, r.x1 as f64, r.y1 as f64], word })
+    Some(Picked { page, rect: [r.x0 as f64, r.y0 as f64, r.x1 as f64, r.y1 as f64], word, edit: None })
 }
 
 /// Pick the word at `pt` on `page` for in-place editing. True when one was found.
@@ -91,19 +172,26 @@ pub fn open_at(s: &mut App, page: usize, pt: [f64; 2]) -> bool {
     let mut text = TextEdit::default();
     text.text = p.word.clone();
     let mut size = TextEdit::default();
-    size.text = format!("{:.0}", fit_size(p.rect));
+    let (font, bold, colour, size_pt) = p.edit.and_then(|id| {
+        s.edit.scan_edit.edits.iter().find(|e| e.id == id)
+            .map(|e| (e.font, e.bold, e.colour, e.size))
+    }).unwrap_or((0, false, 0, fit_size(p.rect)));
+    size.text = format!("{:.0}", size_pt);
     let st = &mut s.edit.scan_edit;
     st.picked = Some(p);
     st.text = text;
     st.size = size;
-    st.bold = false;
-    st.colour = 0;
+    st.font = font;
+    st.bold = bold;
+    st.colour = colour;
     true
 }
 
 /// Cancel the current pick (called by the Cancel button or a click on blank page space).
 pub fn cancel(s: &mut App) {
     s.edit.scan_edit.picked = None;
+    s.edit.scan_edit.grab = None;
+    s.edit.scan_edit.hover = None;
 }
 
 /// Open the find-and-replace dialog from the Ribbon button.
@@ -116,30 +204,203 @@ pub fn open(s: &mut App) {
     s.edit.scan_edit = State { open: true, dialog_page: page, dialog_tab: id, size, ..Default::default() };
 }
 
-/// Outline the picked word on page `i` and place the anchor for the floating toolbar.
+/// The 8 handles (page space): NW, NE, SW, SE, N, S, W, E.
+fn handle_points(r: &[f64; 4]) -> [[f64; 2]; 8] {
+    let [x0, y0, x1, y1] = *r;
+    let (mx, my) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+    [[x0, y0], [x1, y0], [x0, y1], [x1, y1], [mx, y0], [mx, y1], [x0, my], [x1, my]]
+}
+
+fn handle_at(r: &[f64; 4], pt: [f64; 2], z: f32) -> Option<usize> {
+    let reach = ((HANDLE + 5.0) / z) as f64;
+    handle_points(r).iter().position(|c| (c[0] - pt[0]).abs() <= reach && (c[1] - pt[1]).abs() <= reach)
+}
+
+fn inside(r: &[f64; 4], pt: [f64; 2], z: f32) -> bool {
+    let t = (4.0 / z) as f64;
+    pt[0] >= r[0] - t && pt[0] <= r[2] + t && pt[1] >= r[1] - t && pt[1] <= r[3] + t
+}
+
+/// Drag `r` in page space: move the whole box (`handle: None`), or resize one of its 8 handles
+/// with width and height independent (WPS text-box style), clamped inside the page.
+pub fn moved_rect(r: &[f64; 4], handle: Option<usize>, from: [f64; 2], pt: [f64; 2], area: [f64; 4]) -> [f64; 4] {
+    let (dx, dy) = (pt[0] - from[0], pt[1] - from[1]);
+    let [x0, y0, x1, y1] = *r;
+    match handle {
+        None => {
+            let (w, h) = (x1 - x0, y1 - y0);
+            let nx = (x0 + dx).clamp(area[0], (area[2] - w).max(area[0]));
+            let ny = (y0 + dy).clamp(area[1], (area[3] - h).max(area[1]));
+            [nx, ny, nx + w, ny + h]
+        }
+        Some(h) => {
+            let left = matches!(h, 0 | 2 | 6);
+            let right = matches!(h, 1 | 3 | 7);
+            let top = matches!(h, 0 | 1 | 4);
+            let bottom = matches!(h, 2 | 3 | 5);
+            let nx0 = if left { (x0 + dx).clamp(area[0], x1 - MIN_BOX) } else { x0 };
+            let nx1 = if right { (x1 + dx).clamp(x0 + MIN_BOX, area[2]) } else { x1 };
+            let ny0 = if top { (y0 + dy).clamp(area[1], y1 - MIN_BOX) } else { y0 };
+            let ny1 = if bottom { (y1 + dy).clamp(y0 + MIN_BOX, area[3]) } else { y1 };
+            [nx0, ny0, nx1, ny1]
+        }
+    }
+}
+
+fn page_room(s: &App, page: usize) -> [f64; 4] {
+    s.tab().and_then(|t| t.view.layout.sizes.get(page).copied())
+        .map_or([0.0; 4], |p| [0.0, 0.0, p.w as f64, p.h as f64])
+}
+
+fn arm(s: &mut App, page: usize, pt: [f64; 2], handle: Option<usize>) {
+    let Some(p) = s.edit.scan_edit.picked.clone().filter(|p| p.page == page) else { return };
+    let room = page_room(s, page);
+    s.edit.scan_edit.grab = Some(Grab { page, from: pt, start: p.rect, rect: p.rect, handle, room, going: false });
+}
+
+/// Arm a move drag right after a word was picked on the same press.
+pub fn arm_drag(s: &mut App, page: usize, pt: [f64; 2]) {
+    arm(s, page, pt, None);
+}
+
+/// Pointer on the pages while the Edit text tool is active: pick our own replacements, move or
+/// resize the outlined box by its 8 handles, and update the hover cursor. False leaves the press
+/// to `text_edit` and the OCR pick fallback.
+pub fn on_drag(s: &mut App, page: usize, pt: [f64; 2], d: &Drag) -> bool {
+    if s.edit.mk.tool != Tool::Text { return false; }
+    sync_tab(s);
+    let z = s.tab().map_or(1.0, |t| t.view.layout.zoom);
+    match d.phase {
+        Phase::Down => {
+            // Already outlined: a handle resizes, the box body moves (never re-picks on the same press).
+            if s.edit.scan_edit.picked.as_ref().is_some_and(|p| p.page == page) {
+                let rect = s.edit.scan_edit.picked.as_ref().unwrap().rect;
+                if let Some(h) = handle_at(&rect, pt, z) {
+                    arm(s, page, pt, Some(h));
+                    return true;
+                }
+                if inside(&rect, pt, z) {
+                    arm(s, page, pt, None);
+                    return true;
+                }
+            }
+            if let Some(p) = hit_edit(s, page, pt) {
+                s.edit.scan_edit.picked = Some(p);
+                if let Some(id) = s.edit.scan_edit.picked.as_ref().and_then(|p| p.edit)
+                    && let Some(e) = s.edit.scan_edit.edits.iter().find(|e| e.id == id)
+                {
+                    s.edit.scan_edit.text.text = e.text.clone();
+                    s.edit.scan_edit.size.text = format!("{:.0}", e.size);
+                    s.edit.scan_edit.font = e.font;
+                    s.edit.scan_edit.bold = e.bold;
+                    s.edit.scan_edit.colour = e.colour;
+                }
+                arm(s, page, pt, None);
+                return true;
+            }
+            false
+        }
+        Phase::Move => {
+            let st = &mut s.edit.scan_edit;
+            if let Some(g) = st.grab.as_mut() {
+                g.going |= beyond(g.from, pt, z);
+                if g.going {
+                    g.rect = moved_rect(&g.start, g.handle, g.from, pt, g.room);
+                    if let Some(p) = st.picked.as_mut().filter(|p| p.page == page) {
+                        p.rect = g.rect;
+                    }
+                }
+                return true;
+            }
+            st.hover = st.picked.as_ref().filter(|p| p.page == page)
+                .and_then(|p| handle_at(&p.rect, pt, z))
+                .or_else(|| st.picked.as_ref().filter(|p| p.page == page).filter(|p| inside(&p.rect, pt, z)).map(|_| 8));
+            false
+        }
+        Phase::Up => {
+            let z = s.tab().map_or(1.0, |t| t.view.layout.zoom);
+            let Some(g) = s.edit.scan_edit.grab.take() else { return false };
+            if g.going && super::sign::moved(g.rect, g.start, z) {
+                if let Some(p) = s.edit.scan_edit.picked.as_mut().filter(|p| p.page == page) {
+                    p.rect = g.rect;
+                }
+                if let Some(id) = s.edit.scan_edit.picked.as_ref().and_then(|p| p.edit)
+                    && let Some(e) = s.edit.scan_edit.edits.iter_mut().find(|e| e.id == id)
+                {
+                    e.rect = g.rect;
+                }
+            }
+            true
+        }
+    }
+}
+
+/// Cursor over the outlined box's handles and body.
+pub fn cursor(s: &App) -> Option<Cursor> {
+    if s.edit.mk.tool != Tool::Text { return None; }
+    let st = &s.edit.scan_edit;
+    if let Some(g) = st.grab.as_ref().filter(|g| g.going) {
+        return Some(match g.handle {
+            Some(0) | Some(3) => Cursor::ResizeNwse,
+            Some(1) | Some(2) => Cursor::ResizeNesw,
+            Some(4) | Some(5) => Cursor::ResizeNs,
+            Some(6) | Some(7) => Cursor::ResizeEw,
+            _ => Cursor::Grabbing,
+        });
+    }
+    match st.hover {
+        Some(0) | Some(3) => Some(Cursor::ResizeNwse),
+        Some(1) | Some(2) => Some(Cursor::ResizeNesw),
+        Some(4) | Some(5) => Some(Cursor::ResizeNs),
+        Some(6) | Some(7) => Some(Cursor::ResizeEw),
+        Some(8) => Some(Cursor::Move),
+        _ => None,
+    }
+}
+
+/// Outline the picked word on page `i` with 8 drag handles, and place the anchor for the floating
+/// toolbar. Anchor key "scan-edit-trigger" pairs with Popover "scan-edit".
 pub fn overlay(s: &App, i: usize, z: f32, k: &Kit, mut e: El) -> El {
     let Some(p) = s.edit.scan_edit.picked.as_ref().filter(|p| p.page == i) else { return e };
     let [x0, y0, x1, y1] = p.rect.map(|v| v as f32 * z);
     let w = (x1 - x0 + 4.0).max(12.0);
     let h = (y1 - y0 + 4.0).max(12.0);
-    // Anchor key "scan-edit-trigger" pairs with Popover "scan-edit" (default "{key}-trigger").
     e = e.child(
         el().key("scan-edit-trigger")
             .absolute(x0 - 2.0, y0 - 2.0).size(w, h).radius(2.0)
             .fill(Color { a: 0.12, ..k.c.border_focus })
-            .border(1.5, k.c.border_focus),
+            .border(1.5, k.c.border_focus)
+            .cursor(Cursor::Move),
     );
+    let paper = crate::chrome::kit(false);
+    let pts = handle_points(&[x0 as f64, y0 as f64, x1 as f64, y1 as f64]);
+    for (n, c) in pts.iter().enumerate() {
+        let cur = match n {
+            0 | 3 => Cursor::ResizeNwse,
+            1 | 2 => Cursor::ResizeNesw,
+            4 | 5 => Cursor::ResizeNs,
+            _ => Cursor::ResizeEw,
+        };
+        e = e.child(
+            el().key(format!("scan-handle-{n}"))
+                .absolute(c[0] as f32 - HANDLE / 2.0, c[1] as f32 - HANDLE / 2.0)
+                .size(HANDLE, HANDLE).radius(1.5)
+                .fill(paper.c.bg_base).border(1.5, k.c.border_focus)
+                .cursor(cur),
+        );
+    }
     e
 }
 
 /// WPS-style floating toolbar over the picked word: labelled controls for text, font, size,
-/// bold and colour, plus Cancel / Apply. No silent dismissal on outside clicks: a click on
-/// another word calls `open_at` and moves the bar, a click on blank space calls `cancel`.
+/// bold and colour, plus Cancel / Apply. Every row has the same explicit width as the body so no
+/// button overflows. No silent dismissal on outside clicks: a click on another word calls
+/// `open_at` and moves the bar, a click on blank space calls `cancel`.
 pub fn floating(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let st = &s.edit.scan_edit;
     let Some(p) = st.picked.as_ref() else { return };
     let _ = p;
-    let text = TextInput::new(&st.text).width(Some(140.0)).autofocus()
+    let text = TextInput::new(&st.text).width(Some(FLOAT_W - 12.0)).autofocus()
         .on_edit(|s: &mut App| &mut s.edit.scan_edit.text).build(k).key("scan-float-text");
     let size = TextInput::new(&st.size).width(Some(56.0))
         .on_edit(|s: &mut App| &mut s.edit.scan_edit.size).build(k).key("scan-float-size");
@@ -147,7 +408,7 @@ pub fn floating(s: &App, k: &Kit, layer: &mut Vec<El>) {
         let v = s.edit.scan_edit.size.text.trim().parse::<f64>().unwrap_or(12.0);
         s.edit.scan_edit.size.text = format!("{:.0}", (v + delta).clamp(6.0, 72.0));
     };
-    let size_row = row().gap(2.0).center_y()
+    let size_row = row().gap(3.0).center_y()
         .child(size)
         .child(Button::new("A-").variant(ButtonVariant::GhostMuted).control_size(ControlSize::Small).on_press(bump(-1.0)).build(k).key("scan-size-down"))
         .child(Button::new("A+").variant(ButtonVariant::GhostMuted).control_size(ControlSize::Small).on_press(bump(1.0)).build(k).key("scan-size-up"));
@@ -176,18 +437,20 @@ pub fn floating(s: &App, k: &Kit, layer: &mut Vec<El>) {
             .child(rune::text(label).font(k.ty.small).color(k.c.text_muted).px(2.0))
             .child(e)
     };
-    let actions = row().w_full().gap(8.0).justify_end().mt(2.0)
+    let actions = row().w(FLOAT_W).gap(8.0).justify_end().mt(2.0)
         .child(Button::new(t::cancel()).variant(ButtonVariant::Ghost).control_size(ControlSize::Small)
             .on_press(cancel).build(k).key("scan-float-cancel"))
         .child(Button::new(t::scan_edit_apply()).variant(ButtonVariant::Submit).control_size(ControlSize::Small)
             .on_press(|s: &mut App, _tx: &mut Tx| apply_picked(s)).build(k).key("scan-float-apply"));
-    let body = col().key("scan-float-body").gap(8.0).w(320.0)
+    let body = col().key("scan-float-body").gap(8.0).w(FLOAT_W)
         .child(field("替换文字", text, "scan-text"))
         .child(field("字号", size_row, "scan-size"))
         .child(field("字体", fonts, "scan-font"))
         .child(row().gap(8.0).center_y()
             .child(field("加粗", bold, "scan-bold"))
             .child(field("颜色", colours, "scan-colour")))
+        .child(rune::text("拖动选框可移动或调整大小，改完可再次点选修改")
+            .font(k.ty.small).color(k.c.text_muted))
         .child(actions);
     let _ = Popover::new("scan-edit")
         .label(t::scan_edit_title())
@@ -205,8 +468,22 @@ fn chosen_font(i: usize, bold: bool) -> edit::FontSpec {
     edit::FontSpec::System(name.to_string())
 }
 
-/// Erase only the picked word's image pixels and write the replacement in its box.
+fn add_entry(s: &mut App, e: EditEntry) {
+    let st = &mut s.edit.scan_edit;
+    if let Some(old) = st.edits.iter_mut().find(|old| Some(old.id) == e.id) {
+        *old = e;
+    } else {
+        let mut e = e;
+        e.id = st.next_id;
+        st.next_id += 1;
+        st.edits.push(e);
+    }
+}
+
+/// Erase only the picked word's image pixels (and any replacement previously written there) and
+/// write the replacement in its box.
 fn apply_picked(s: &mut App) {
+    sync_tab(s);
     let Some(p) = s.edit.scan_edit.picked.clone() else { return };
     let text = s.edit.scan_edit.text.text.trim().to_string();
     if text.is_empty() { return; }
@@ -219,17 +496,21 @@ fn apply_picked(s: &mut App) {
         Err(e) => { reader_log::error!("scan edit: images under word: {e}"); return; }
     };
     let Some(OpResult::Redacted(_)) = super::apply(s, Op::Redact {
-        areas, images, fill: Some([1.0, 1.0, 1.0]), terms: vec![p.word.clone()], remove_hidden: false,
+        areas, images, fill: Some([1.0, 1.0, 1.0]), terms: vec![], remove_hidden: false,
     }) else { return };
     let font = chosen_font(s.edit.scan_edit.font, s.edit.scan_edit.bold);
     let size = s.edit.scan_edit.size.text.trim().parse::<f64>().unwrap_or_else(|_| fit_size(p.rect)).clamp(6.0, 72.0);
     let color = COLOURS.get(s.edit.scan_edit.colour).map(|c| c.1).unwrap_or([0.0, 0.0, 0.0]);
-    let ink = [p.rect[0], p.rect[1], p.rect[2], p.rect[3]];
+    let ink = p.rect;
     let item = edit::fonts::TextBox {
-        text, rect: ink, font, size, line_height: 1.0, color, opacity: 1.0, align: edit::Align::Left,
-        rotate_deg: 0.0, under: false, ocg: None, invisible: false, letter_spacing: 0.0,
+        text: text.clone(), rect: ink, font: font.clone(), size, line_height: 1.0, color, opacity: 1.0,
+        align: edit::Align::Left, rotate_deg: 0.0, under: false, ocg: None, invisible: false, letter_spacing: 0.0,
     };
     if super::apply(s, Op::AddText { page: p.page, item }).is_some() {
+        add_entry(s, EditEntry {
+            id: p.edit.unwrap_or(u64::MAX), page: p.page, rect: p.rect, text,
+            font: s.edit.scan_edit.font, size, bold: s.edit.scan_edit.bold, colour: s.edit.scan_edit.colour,
+        });
         cancel(s);
     }
 }
@@ -285,14 +566,17 @@ fn apply_dialog(s: &mut App) {
     let areas = vec![(page, rects.clone())];
     let Some(ed) = super::editor(s) else { return };
     let Ok(images) = edit::redact::images_under(&ed.doc, &areas) else { return };
-    if super::apply(s, Op::Redact { areas, images, fill: Some([1.0, 1.0, 1.0]), terms: vec![find], remove_hidden: false }).is_none() { return; }
+    if super::apply(s, Op::Redact { areas, images, fill: Some([1.0, 1.0, 1.0]), terms: vec![], remove_hidden: false }).is_none() { return; }
     let font = chosen_font(s.edit.scan_edit.font, s.edit.scan_edit.bold);
     let size = s.edit.scan_edit.size.text.trim().parse::<f64>().unwrap_or_else(|_| fit_size(rects[0])).clamp(6.0, 72.0);
+    let color = COLOURS.get(s.edit.scan_edit.colour).map(|c| c.1).unwrap_or([0.0, 0.0, 0.0]);
     for r in &rects {
         let item = edit::fonts::TextBox { text: replace.clone(), rect: *r, font: font.clone(), size,
-            line_height: 1.0, color: [0.0, 0.0, 0.0], opacity: 1.0, align: edit::Align::Left,
+            line_height: 1.0, color, opacity: 1.0, align: edit::Align::Left,
             rotate_deg: 0.0, under: false, ocg: None, invisible: false, letter_spacing: 0.0 };
         if super::apply(s, Op::AddText { page, item }).is_none() { return; }
+        add_entry(s, EditEntry { id: u64::MAX, page, rect: *r, text: replace.clone(),
+            font: s.edit.scan_edit.font, size, bold: s.edit.scan_edit.bold, colour: s.edit.scan_edit.colour });
     }
     s.edit.scan_edit.open = false;
 }
@@ -308,7 +592,7 @@ mod tests {
         let mut layer = Vec::new();
         floating(&app, &k, &mut layer);
         assert!(layer.is_empty(), "no picked word means no toolbar");
-        app.edit.scan_edit.picked = Some(Picked { page: 0, rect: [10.0, 20.0, 60.0, 40.0], word: "HELLO".into() });
+        app.edit.scan_edit.picked = Some(Picked { page: 0, rect: [10.0, 20.0, 60.0, 40.0], word: "HELLO".into(), edit: None });
         let _ = overlay(&app, 0, 1.0, &k, el());
         floating(&app, &k, &mut layer);
         assert!(!layer.is_empty(), "a picked word must mount the floating toolbar");
@@ -327,5 +611,46 @@ mod tests {
         assert_eq!(chosen_font(2, false), edit::FontSpec::System("Microsoft YaHei".into()));
         assert_eq!(FONTS.len(), 5);
         assert_eq!(COLOURS.len(), 3);
+    }
+
+    #[test]
+    fn box_drag_moves_and_resizes_independently() {
+        let room = [0.0, 0.0, 600.0, 800.0];
+        let r = [100.0, 100.0, 150.0, 120.0];
+        assert_eq!(moved_rect(&r, None, [110.0, 110.0], [130.0, 130.0], room), [120.0, 120.0, 170.0, 140.0]);
+        // East edge: wider without changing height.
+        assert_eq!(moved_rect(&r, Some(7), [150.0, 110.0], [190.0, 110.0], room), [100.0, 100.0, 190.0, 120.0]);
+        // South edge: taller without changing width.
+        assert_eq!(moved_rect(&r, Some(5), [125.0, 120.0], [125.0, 150.0], room), [100.0, 100.0, 150.0, 150.0]);
+        // Clamped to the page.
+        assert_eq!(moved_rect(&r, None, [110.0, 110.0], [-500.0, -500.0], room), [0.0, 0.0, 50.0, 20.0]);
+    }
+
+    #[test]
+    fn eight_handles_and_overlaid_frame() {
+        let mut app = crate::app::init_headless();
+        let k = crate::chrome::kit(false);
+        app.edit.scan_edit.picked = Some(Picked { page: 0, rect: [10.0, 20.0, 60.0, 40.0], word: "协".into(), edit: None });
+        let e = overlay(&app, 0, 1.0, &k, el());
+        // 1 anchor frame + 8 handles.
+        assert_eq!(e.children().count(), 9);
+        assert_eq!(handle_points(&[0.0, 0.0, 10.0, 20.0]).len(), 8);
+        assert_eq!(handle_at(&[10.0, 20.0, 60.0, 40.0], [10.0, 20.0], 1.0), Some(0));
+        assert_eq!(handle_at(&[10.0, 20.0, 60.0, 40.0], [35.0, 20.0], 1.0), Some(4));
+        assert_eq!(handle_at(&[10.0, 20.0, 60.0, 40.0], [35.0, 30.0], 1.0), None);
+    }
+
+    #[test]
+    fn written_edit_can_be_picked_again_with_its_style() {
+        let mut app = crate::app::init_headless();
+        app.edit.scan_edit.tab = Some(0);
+        app.edit.scan_edit.next_id = 1;
+        add_entry(&mut app, EditEntry { id: u64::MAX, page: 0, rect: [40.0, 50.0, 90.0, 70.0],
+            text: "完".into(), font: 4, size: 11.0, bold: true, colour: 1 });
+        let p = hit_edit(&app, 0, [60.0, 60.0]).expect("the replaced word is pickable");
+        assert_eq!(p.word, "完");
+        assert_eq!(p.edit, Some(0));
+        assert_eq!(p.rect, [40.0, 50.0, 90.0, 70.0]);
+        assert!(hit_edit(&app, 0, [200.0, 200.0]).is_none());
     }
 }
