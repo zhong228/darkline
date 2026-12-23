@@ -1,0 +1,29 @@
+name: TMP release
+on: { push: { branches: [dev] } }
+permissions: { contents: write }
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    env:
+      CI: ""
+      READER_VERIFY_INSTALL: "0"
+      READER_VERSION: "1.5.0-beta.9"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { toolchain: 1.99.1 }
+      - name: Build
+        shell: bash
+        run: bash scripts/release-windows.sh dist
+      - name: Trim
+        shell: bash
+        run: rm -f dist/install.sh dist/install.ps1
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v1.5.0-beta.9 dist/* \
+            --title "简记PDF 1.5.0 beta.9" \
+            --notes "按 WPS 交互重做扫描件点字编辑：带中文标签的悬浮工具栏（替换文字/字号+A-/A+/宋体黑体雅黑楷体仿宋/加粗B/颜色/取消应用），默认字号按OCR词框高度匹配、默认宋体，点页面外不再误选、可连续点击多处修改；撤销/重做改为两个常驻按钮（不可用灰显）；Ribbon 补入更多已有本地功能。仅安装版与快捷版。" \
+            --prerelease
