@@ -1250,7 +1250,8 @@ mod tests {
         assert!((small_travel.scroll_at(2.4) - 50.0).abs() < 1e-3, "small travel reaches full max");
 
         // Full window view at 1.5x fractional DPI (Windows 150% scaling).
-        let win = (920.0_f32, 606.0_f32);
+        // Wide enough that the WPS ribbon stays on one row (its exact height is RIBBON_H).
+        let win = (1400.0_f32, 606.0_f32);
         let mut state = app([win.0 - 16.0, win.1 - crate::chrome::TITLEBAR_H - 16.0 - crate::chrome::TOOLBAR_H - crate::ribbon::RIBBON_H]);
         state.scale = 1.5;
         let mut rt = rune::Runtime::new(state, crate::view, win, rune::Env::new(false, 1.5));

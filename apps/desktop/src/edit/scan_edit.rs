@@ -212,7 +212,7 @@ fn handle_points(r: &[f64; 4]) -> [[f64; 2]; 8] {
 }
 
 fn handle_at(r: &[f64; 4], pt: [f64; 2], z: f32) -> Option<usize> {
-    let reach = ((HANDLE + 5.0) / z) as f64;
+    let reach = ((HANDLE * 0.5 + 3.0) / z).max(4.0) as f64;
     handle_points(r).iter().position(|c| (c[0] - pt[0]).abs() <= reach && (c[1] - pt[1]).abs() <= reach)
 }
 
@@ -637,6 +637,7 @@ mod tests {
         assert_eq!(handle_at(&[10.0, 20.0, 60.0, 40.0], [10.0, 20.0], 1.0), Some(0));
         assert_eq!(handle_at(&[10.0, 20.0, 60.0, 40.0], [35.0, 20.0], 1.0), Some(4));
         assert_eq!(handle_at(&[10.0, 20.0, 60.0, 40.0], [35.0, 30.0], 1.0), None);
+        assert_eq!(handle_at(&[10.0, 20.0, 60.0, 40.0], [35.0, 20.0], 1.0), Some(4));
     }
 
     #[test]
@@ -648,7 +649,7 @@ mod tests {
             text: "完".into(), font: 4, size: 11.0, bold: true, colour: 1 });
         let p = hit_edit(&app, 0, [60.0, 60.0]).expect("the replaced word is pickable");
         assert_eq!(p.word, "完");
-        assert_eq!(p.edit, Some(0));
+        assert_eq!(p.edit, Some(1));
         assert_eq!(p.rect, [40.0, 50.0, 90.0, 70.0]);
         assert!(hit_edit(&app, 0, [200.0, 200.0]).is_none());
     }
