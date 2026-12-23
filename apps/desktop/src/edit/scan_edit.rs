@@ -10,7 +10,7 @@ use crate::app::App;
 use crate::edit::markup::Tool;
 use reader_i18n::t;
 use reader_ops::edit::{self, Op, OpResult};
-use rune::{self, Color, Cursor, Drag, El, Phase, TextEdit, Tx, col, el, row, text};
+use rune::{self, Color, Cursor, Drag, El, Phase, TextEdit, Tx, col, el, row};
 use rune_kit::{Button, ButtonVariant, ControlSize, Dialog, Kit, Placement, Popover, TextInput};
 
 /// Common Chinese document fonts, shown by their familiar names and mapped to system families.
