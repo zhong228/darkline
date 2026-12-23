@@ -548,11 +548,14 @@ pub fn on_drag(s: &mut App, page: usize, pt: [f64; 2], d: &Drag) -> bool {
                 }
             }
             Phase::Up => {
-                let Some(g) = m.grab.take() else { false };
-                if g.going && super::sign::moved(g.rect, g.start, z) {
-                    m.boxes[m.selected].rect = g.rect;
+                if let Some(g) = m.grab.take() {
+                    if g.going && super::sign::moved(g.rect, g.start, z) {
+                        m.boxes[m.selected].rect = g.rect;
+                    }
+                    true
+                } else {
+                    false
                 }
-                true
             }
         };
         s.edit.scan_edit.mode = Some(m);
