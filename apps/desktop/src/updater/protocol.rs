@@ -466,7 +466,9 @@ pub fn resolve_url(manifest_url: &str, reference: &str) -> Option<String> {
     let host = rest.split_once('/').map_or(rest, |(host, _)| host);
     if reference.contains("://") {
         let path = reference.strip_prefix(&format!("https://{host}/"))?;
-        return resolve_url(manifest_url, &format!("/{path}"));
+        // A full URL on this host is already absolute: no ".." above the host root.
+        if path.split('/').any(|s| s == "..") { return None; }
+        return Some(format!("https://{host}/{path}"));
     }
     if reference.starts_with("//")
         || reference.contains(['?', '#', '\\'])
