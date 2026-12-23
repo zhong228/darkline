@@ -801,10 +801,13 @@ pub fn on_drag(s: &mut App, d: &mut Drag, alt: bool, shift: bool) -> bool {
         Tool::Text => {
             if d.phase == Phase::Down {
                 super::text_edit::press(s, page, pt, alt);
-                // A scan has no content-stream text to hit: recognise the page and open the
-                // replace question with the clicked word already filled in (click-to-edit).
+                // A scan has no content-stream text to hit: recognise the page and pick only the
+                // word under the pointer, showing the floating edit toolbar. A click on blank page
+                // space cancels the current pick, so editing one word after another is explicit.
                 if s.edit.te.open.is_none() {
-                    super::scan_edit::open_at(s, page, pt);
+                    if !super::scan_edit::open_at(s, page, pt) {
+                        super::scan_edit::cancel(s);
+                    }
                 }
             }
             true
