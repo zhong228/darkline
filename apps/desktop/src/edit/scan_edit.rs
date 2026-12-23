@@ -173,7 +173,7 @@ pub fn floating(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .build(k).key("scan-bold");
     let field = |label: &'static str, e: El, key: &str| {
         col().key(format!("{key}-col")).gap(3.0)
-            .child(text(label).font(k.ty.small).color(k.c.text_muted).px(2.0))
+            .child(rune::text(label).font(k.ty.small).color(k.c.text_muted).px(2.0))
             .child(e)
     };
     let actions = row().w_full().gap(8.0).justify_end().mt(2.0)
@@ -258,7 +258,7 @@ pub fn dialog(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .on_close(|s: &mut App| s.edit.scan_edit.open = false);
     d = d.child(col().key("scan-edit-fields").w_full().padding(16.0).gap(10.0)
         .child(find).child(replace).child(size)
-        .child(col().gap(3.0).child(text("字体").font(k.ty.small).color(k.c.text_muted)).child(fonts)));
+        .child(col().gap(3.0).child(rune::text("字体").font(k.ty.small).color(k.c.text_muted)).child(fonts)));
     if let Some(note) = &st.note {
         d = d.child(row().w_full().padding(16.0).child(crate::chrome::inline_error("scan-edit-note", note.clone(), k).grow(1.0)));
     }
