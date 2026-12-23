@@ -1,0 +1,55 @@
+name: TMP verify
+on: { push: { branches: [dev] } }
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { toolchain: 1.99.1 }
+      - run: cargo test -p reader-desktop scan_edit -- --nocapture
+      - name: Build CLI
+        shell: bash
+        run: cargo build -p reader-cli
+      - uses: actions/setup-python@v5
+        with: { python-version: 3.12 }
+      - run: pip install Pillow
+      - name: Make scan PDF
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw, ImageFont
+          im = Image.new("RGB", (1240, 1754), "white")
+          d = ImageDraw.Draw(im)
+          f = ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 72)
+          d.text((120, 300), "HELLO WORLD HELLO", fill="black", font=f)
+          im.save("scan.png")
+          PY
+          ./target/debug/jianji.exe images-to-pdf scan.png -o scan.pdf --page-size a4
+      - name: Download models
+        shell: bash
+        run: |
+          for spec in \
+            "d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e/PP-OCRv6_small_det.onnx" \
+            "193f435274bf9f0b5f71a929bbfbcf148282df7e633b34e7c373e8f44741b516/PP-OCRv6_small_det.yml" \
+            "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634/PP-OCRv6_small_rec.onnx" \
+            "ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1/PP-OCRv6_small_rec.yml"; do
+            sha="${spec%%/*}"; name="${spec##*/}"; mkdir -p "models/$sha"
+            curl -fsSL "https://github.com/zhong228/release/raw/main/jianji/files/$sha/$name" -o "models/$sha/$name"
+          done
+      - name: Replace one word with SimSun size 14
+        shell: bash
+        run: |
+          ./target/debug/jianji.exe words scan.pdf --ocr force > words.tsv
+          AT=$(python3 -c '
+          for line in open("words.tsv"):
+              p = line.rstrip(chr(10)).split(chr(9))
+              if len(p) >= 7 and p[6].strip().upper() == "HELLO":
+                  x=(float(p[1])+float(p[3]))/2; y=(float(p[2])+float(p[4]))/2
+                  print(f"{x:.1f},{y:.1f}"); break
+          ')
+          echo "=== click at $AT ==="
+          ./target/debug/jianji.exe scan-edit scan.pdf --page 1 --at "$AT" --replace 合同 --font SimSun --size 14 --models models --output out.pdf
+          echo "=== OCR after ==="
+          ./target/debug/jianji.exe text out.pdf --ocr force -f plain | head -6
+          echo "=== DONE ==="
