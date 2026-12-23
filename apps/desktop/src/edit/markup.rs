@@ -792,6 +792,7 @@ pub fn on_drag(s: &mut App, d: &mut Drag, alt: bool, shift: bool) -> bool {
         _ => under,
     };
     let Some(pt) = page_point(s, page, d) else { return false };
+    if super::scan_edit::on_drag(s, page, pt, d) { return true; }
     if super::stamping::on_drag(s, page, pt, d) || super::sign::on_drag(s, page, pt, d) || super::picture::on_drag(s, page, pt, d) {
         return true;
     }
@@ -805,7 +806,9 @@ pub fn on_drag(s: &mut App, d: &mut Drag, alt: bool, shift: bool) -> bool {
                 // word under the pointer, showing the floating edit toolbar. A click on blank page
                 // space cancels the current pick, so editing one word after another is explicit.
                 if s.edit.te.open.is_none() {
-                    if !super::scan_edit::open_at(s, page, pt) {
+                    if super::scan_edit::open_at(s, page, pt) {
+                        super::scan_edit::arm_drag(s, page, pt);
+                    } else {
                         super::scan_edit::cancel(s);
                     }
                 }
@@ -1039,7 +1042,7 @@ pub fn on_drag(s: &mut App, d: &mut Drag, alt: bool, shift: bool) -> bool {
 
 /// The pointer over the pages: a crosshair while a tool puts something down.
 pub fn cursor(s: &App) -> Option<Cursor> {
-    if let Some(c) = super::stamping::cursor(s).or_else(|| super::sign::cursor(s)) {
+    if let Some(c) = super::scan_edit::cursor(s).or_else(|| super::stamping::cursor(s)).or_else(|| super::sign::cursor(s)) {
         return Some(c);
     }
     let mk = &s.edit.mk;

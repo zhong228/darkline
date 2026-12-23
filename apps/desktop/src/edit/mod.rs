@@ -733,6 +733,7 @@ pub fn can_redo(s: &App) -> bool {
 
 pub fn undo(s: &mut App) {
     s.edit.ol.applied = None;
+    s.edit.scan_edit.invalidate();
     let Some(ed) = s.tab_mut().and_then(|t| t.edit.editor.as_mut()) else { return };
     if !ed.doc.can_undo() {
         return;
@@ -749,6 +750,7 @@ pub fn undo(s: &mut App) {
 
 pub fn redo(s: &mut App) {
     s.edit.ol.applied = None;
+    s.edit.scan_edit.invalidate();
     let Some(ed) = s.tab_mut().and_then(|t| t.edit.editor.as_mut()) else { return };
     if !ed.doc.can_redo() {
         return;

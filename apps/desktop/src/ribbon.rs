@@ -46,7 +46,7 @@ const TABS: &[Tab] = &[
         Group { name: "管理批注", ids: &["show-notes", "notes", "next-note", "previous-note", "show-annotation-counts"] },
     ]},
     Tab { name: "工具", groups: &[
-        Group { name: "文档", ids: &["print", "properties", "check-accessibility", "outline-generate", "back", "forward"] },
+        Group { name: "文档", ids: &["print", "save-as-pdf", "save-repaired-copy", "properties", "check-accessibility", "outline-generate", "back", "forward"] },
         Group { name: "检查", ids: &["show-size-breakdown", "show-fonts", "show-colour-spaces", "show-attachments", "show-page-boxes"] },
     ]},
     Tab { name: "保护", groups: &[
@@ -54,11 +54,12 @@ const TABS: &[Tab] = &[
         Group { name: "签名", ids: &["sign", "signatures", "show-security", "remove-metadata"] },
     ]},
     Tab { name: "转换", groups: &[
-        Group { name: "导出", ids: &["export-images", "export-embedded-images", "save-as-pdfa", "snapshot"] },
+        Group { name: "导出", ids: &["export-images", "export-embedded-images", "save-as-pdfa", "save-as-pdf", "snapshot"] },
         Group { name: "合并与优化", ids: &["merge-pdfs", "create-pdf-from-images", "reduce", "print"] },
     ]},
     Tab { name: "扫描件", groups: &[
-        Group { name: "扫描", ids: &["scan", "rescan-pages", "stop-scanning"] },
+        Group { name: "点字编辑", ids: &["scan-edit", "recognize-page", "rescan-pages", "edit-text", "text-box", "redact"] },
+        Group { name: "扫描", ids: &["scan", "stop-scanning", "image"] },
     ]},
 ];
 

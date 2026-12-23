@@ -633,7 +633,7 @@ mod tests {
         app.edit.scan_edit.picked = Some(Picked { page: 0, rect: [10.0, 20.0, 60.0, 40.0], word: "协".into(), edit: None });
         let e = overlay(&app, 0, 1.0, &k, el());
         // 1 anchor frame + 8 handles.
-        assert_eq!(e.children().count(), 9);
+        assert_eq!(e.children.len(), 9);
         assert_eq!(handle_points(&[0.0, 0.0, 10.0, 20.0]).len(), 8);
         assert_eq!(handle_at(&[10.0, 20.0, 60.0, 40.0], [10.0, 20.0], 1.0), Some(0));
         assert_eq!(handle_at(&[10.0, 20.0, 60.0, 40.0], [35.0, 20.0], 1.0), Some(4));
