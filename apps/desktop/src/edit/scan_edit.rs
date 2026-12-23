@@ -303,7 +303,7 @@ pub fn on_drag(s: &mut App, page: usize, pt: [f64; 2], d: &Drag) -> bool {
         Phase::Move => {
             let st = &mut s.edit.scan_edit;
             if let Some(g) = st.grab.as_mut() {
-                g.going |= beyond(g.from, pt, z);
+                g.going |= super::sign::beyond(g.from, pt, z);
                 if g.going {
                     g.rect = moved_rect(&g.start, g.handle, g.from, pt, g.room);
                     if let Some(p) = st.picked.as_mut().filter(|p| p.page == page) {
@@ -468,12 +468,11 @@ fn chosen_font(i: usize, bold: bool) -> edit::FontSpec {
     edit::FontSpec::System(name.to_string())
 }
 
-fn add_entry(s: &mut App, e: EditEntry) {
+fn add_entry(s: &mut App, mut e: EditEntry) {
     let st = &mut s.edit.scan_edit;
-    if let Some(old) = st.edits.iter_mut().find(|old| Some(old.id) == e.id) {
+    if let Some(old) = st.edits.iter_mut().find(|old| e.id != u64::MAX && old.id == e.id) {
         *old = e;
     } else {
-        let mut e = e;
         e.id = st.next_id;
         st.next_id += 1;
         st.edits.push(e);
