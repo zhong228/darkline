@@ -29,7 +29,7 @@ const TABS: &[Tab] = &[
         Group { name: "页眉页脚", ids: &["header-footer", "number", "bookmark", "place-text-box"] },
     ]},
     Tab { name: "编辑", groups: &[
-        Group { name: "内容修订", ids: &["crop", "redact", "flatten", "flatten-forms-and-markup"] },
+        Group { name: "内容修订", ids: &["crop", "redact", "flatten-forms-and-markup"] },
         Group { name: "清理与处理", ids: &["remove-watermarks", "remove-metadata", "convert-to-greyscale", "repair-accessibility", "arrange-on-sheets"] },
     ]},
     Tab { name: "页面", groups: &[
