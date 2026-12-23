@@ -266,7 +266,9 @@ fn select_all(s: &mut App, tx: &mut Tx) {
 impl Command {
     /// A tool for the toolbar: it acts on the open document, so it waits for one.
     fn tool(self, id: &'static str, icon: &'static Icon) -> Self {
-        Self { tool: Some((id, icon)), enabled: Some(has_document), layer: Layer::Document, ..self }
+        // Tool-only commands had an empty `id`, so the Ribbon and Settings could never find them.
+        // An explicit `.id_()` still wins when the two differ.
+        Self { id: if self.id.is_empty() { id } else { self.id }, tool: Some((id, icon)), enabled: Some(has_document), layer: Layer::Document, ..self }
     }
     /// Enabled only while `f` says so.
     fn when(self, f: fn(&App) -> bool) -> Self {

@@ -25,7 +25,7 @@ const TABS: &[Tab] = &[
         Group { name: "绘图与印章", ids: &["draw", "remove-last-mark", "stamp", "stamps"] },
     ]},
     Tab { name: "插入", groups: &[
-        Group { name: "插入对象", ids: &["image", "scan", "take-snapshot", "snapshot-copy"] },
+        Group { name: "插入对象", ids: &["image", "take-snapshot", "snapshot-copy"] },
         Group { name: "页眉页脚", ids: &["header-footer", "number", "bookmark", "place-text-box"] },
     ]},
     Tab { name: "编辑", groups: &[
