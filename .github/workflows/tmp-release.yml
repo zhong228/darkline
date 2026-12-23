@@ -1,0 +1,29 @@
+name: TMP release
+on: { push: { branches: [dev] } }
+permissions: { contents: write }
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    env:
+      CI: ""
+      READER_VERIFY_INSTALL: "0"
+      READER_VERSION: "1.5.0-beta.10"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { toolchain: 1.99.1 }
+      - name: Build
+        shell: bash
+        run: bash scripts/release-windows.sh dist
+      - name: Trim
+        shell: bash
+        run: rm -f dist/install.sh dist/install.ps1
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v1.5.0-beta.10 dist/* \
+            --title "简记PDF 1.5.0 beta.10" \
+            --notes "扫描件点字编辑再升级：悬浮工具栏固定内宽彻底消除按钮溢出；每次替换记入可复用编辑区，改过的字可再次点开修改并保留原文字与字体字号颜色样式；选框增加 8 个拖拽手柄，可整体移动或自由拉伸宽高（含鼠标光标提示），悬浮栏随框移动；缺字体时自动回退避免擦白。全量 124 项桌面单元测试 + 二次替换端到端验证全绿；顺带修复更名后更新器协议标识与绝对 URL 解析、清除残留上游链接。扫描件标签新增“识别本页文字”，转换新增“另存为PDF”。仅安装版与快捷版。" \
+            --prerelease
