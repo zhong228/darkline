@@ -75,7 +75,7 @@ pub fn hit_word(s: &mut App, page: usize, pt: [f64; 2]) -> Option<Picked> {
         let r = tp.chars.get(j)?.quad.bbox();
         let dx = if p.x < r.x0 { r.x0 - p.x } else if p.x > r.x1 { p.x - r.x1 } else { 0.0 };
         let dy = if p.y < r.y0 { r.y0 - p.y } else if p.y > r.y1 { p.y - r.y1 } else { 0.0 };
-        (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt() <= 8.0
+        ((dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt() <= 8.0)
             .then_some(j)
     })?;
     let w = tp.word_of(i)?;
@@ -171,7 +171,7 @@ pub fn floating(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .control_size(ControlSize::Small).help("加粗")
         .on_press(|s: &mut App| s.edit.scan_edit.bold = !s.edit.scan_edit.bold)
         .build(k).key("scan-bold");
-    let field = |label: &str, e: El, key: &str| {
+    let field = |label: &'static str, e: El, key: &str| {
         col().key(format!("{key}-col")).gap(3.0)
             .child(text(label).font(k.ty.small).color(k.c.text_muted).px(2.0))
             .child(e)
