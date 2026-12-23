@@ -100,7 +100,7 @@ pub fn auto_download() -> bool {
 
 /// The service's name for the app, as the Release workflow publishes it (`release-service.sh`).
 fn app() -> String {
-    crate::brand::NAME.to_lowercase()
+    crate::brand::PROTOCOL_APP.into()
 }
 
 /// How this install receives updates.

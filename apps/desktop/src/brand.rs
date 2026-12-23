@@ -15,12 +15,16 @@ pub const BUNDLE_ID: &str = "com.jianji.pdf";
 pub const ENV_PREFIX: &str = "READER";
 
 /// Where About's links go.
-pub const WEBSITE: &str = "https://github.com/zhong228/darkline";
-pub const SOURCE: &str = "https://github.com/zhong228/darkline";
+pub const WEBSITE: &str = "https://github.com/zhong228/jianji.PDF";
+pub const SOURCE: &str = "https://github.com/zhong228/jianji.PDF";
 
 /// Who makes it, as About's foot names it, and where its wordmark goes.
 pub const MAKER: &str = "简记PDF";
 pub const MAKER_URL: &str = "https://github.com/zhong228";
+
+/// ASCII identifier used by the update protocol (which only accepts lowercase letters,
+/// digits and '-'; the Chinese display name cannot be used there).
+pub const PROTOCOL_APP: &str = "jianji";
 
 pub fn env_var(suffix: &str) -> String {
     format!("{ENV_PREFIX}_{suffix}")
