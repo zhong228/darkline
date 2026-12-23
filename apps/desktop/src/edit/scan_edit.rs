@@ -505,7 +505,22 @@ fn apply_picked(s: &mut App) {
         text: text.clone(), rect: ink, font: font.clone(), size, line_height: 1.0, color, opacity: 1.0,
         align: edit::Align::Left, rotate_deg: 0.0, under: false, ocg: None, invisible: false, letter_spacing: 0.0,
     };
-    if super::apply(s, Op::AddText { page: p.page, item }).is_some() {
+    // A chosen system font may be absent on this machine: try the next common family before
+    // giving up, so the erased word is never left blank.
+    let mut candidates = vec![font];
+    for fallback in ["SimSun", "Microsoft YaHei", "Arial"] {
+        let f = edit::FontSpec::System(fallback.into());
+        if !candidates.contains(&f) { candidates.push(f); }
+    }
+    let mut done = false;
+    for f in candidates {
+        let item = edit::fonts::TextBox { font: f, ..item.clone() };
+        if super::apply(s, Op::AddText { page: p.page, item }).is_some() {
+            done = true;
+            break;
+        }
+    }
+    if done {
         add_entry(s, EditEntry {
             id: p.edit.unwrap_or(u64::MAX), page: p.page, rect: p.rect, text,
             font: s.edit.scan_edit.font, size, bold: s.edit.scan_edit.bold, colour: s.edit.scan_edit.colour,

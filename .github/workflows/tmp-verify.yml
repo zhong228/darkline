@@ -56,7 +56,7 @@ jobs:
           echo "=== OCR after first ==="
           ./target/debug/jianji.exe text out.pdf --ocr force --models models -f plain | head -6
           echo "=== second click (re-edit) at $AT ==="
-          ./target/debug/jianji.exe scan-edit out.pdf --page 1 --at "$AT" --replace 草案 --font SimHei --size 16 --models models --output out2.pdf
+          ./target/debug/jianji.exe scan-edit out.pdf --page 1 --at "$AT" --replace 草案 --font SimSun --size 16 --models models --output out2.pdf
           echo "=== OCR after second ==="
           ./target/debug/jianji.exe text out2.pdf --ocr force --models models -f plain | head -6
           echo "=== DONE ==="
