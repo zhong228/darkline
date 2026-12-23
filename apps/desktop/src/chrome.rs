@@ -612,24 +612,23 @@ pub fn toolbar(s: &App, k: &Kit) -> El {
     if let Some(tab) = s.tab()
         && tab.doc.is_some()
     {
-        // Undo / redo, always one click away at the left end (WPS quick-access style).
-        if crate::edit::can_undo(s) {
-            lead = lead.child(
-                tool(&ic::OUTLINE_UNDO, t::undo(), crate::keymap::label("undo"))
-                    .on_press(|s: &mut App| crate::edit::undo(s))
-                    .build(k)
-                    .key("undo").preserve_focus_on_press(true),
-            );
-        }
-        if crate::edit::can_redo(s) {
-            lead = lead.child(
-                tool(&ic::OUTLINE_UNDO, t::redo(), crate::keymap::label("redo"))
-                    .mirror_in_rtl(true)
-                    .on_press(|s: &mut App| crate::edit::redo(s))
-                    .build(k)
-                    .key("redo").preserve_focus_on_press(true),
-            );
-        }
+        // Undo / redo as two steady quick-access buttons (WPS style): the unavailable one is
+        // dimmed rather than hidden, so the pair never jumps around and which is which stays clear.
+        lead = lead.child(
+            tool(&ic::OUTLINE_UNDO, t::undo(), crate::keymap::label("undo"))
+                .disabled(!crate::edit::can_undo(s))
+                .on_press(|s: &mut App| crate::edit::undo(s))
+                .build(k)
+                .key("undo").preserve_focus_on_press(true),
+        );
+        lead = lead.child(
+            tool(&ic::OUTLINE_UNDO, t::redo(), crate::keymap::label("redo"))
+                .mirror_in_rtl(true)
+                .disabled(!crate::edit::can_redo(s))
+                .on_press(|s: &mut App| crate::edit::redo(s))
+                .build(k)
+                .key("redo").preserve_focus_on_press(true),
+        );
         lead = lead.child(
             tool(&ic::SIDEBAR, t::sidebar(), crate::keymap::label("toggle-sidebar"))
                 .pressed(s.sidebar)
