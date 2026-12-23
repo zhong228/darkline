@@ -468,7 +468,7 @@ pub fn resolve_url(manifest_url: &str, reference: &str) -> Option<String> {
         let path = reference.strip_prefix(&format!("https://{host}/"))?;
         // A full URL on this host must stay on the manifest's owner and name a normal path.
         let owner = rest.split_once('/').map_or("", |(_, p)| p).split('/').next();
-        if path.split('/').any(|s| s == "..") || Some(path.split('/').next()) != owner { return None; }
+        if path.split('/').any(|s| s == "..") || path.split('/').next() != owner { return None; }
         return Some(format!("https://{host}/{path}"));
     }
     if reference.starts_with("//")
