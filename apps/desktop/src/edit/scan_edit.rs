@@ -93,6 +93,7 @@ pub struct PageEdit {
     pub grab: Option<Grab>,
     /// Next press on the page creates a new text box.
     pub adding: bool,
+    pub hover_handle: Option<usize>,
     pub note: Option<String>,
 }
 
@@ -275,7 +276,7 @@ pub fn enter_page_edit(s: &mut App) {
     st.picked = None;
     st.grab = None;
     st.mode = Some(PageEdit { page, tab: tab_id, boxes, selected: 0, deleted: Vec::new(),
-        grab: None, adding: false, note: None });
+        grab: None, adding: false, hover_handle: None, note: None });
     sync_style_from(st, &first);
 }
 
@@ -311,7 +312,10 @@ fn box_size_from_edit(s: &App) -> f64 {
 /// and moved ones) and write every box's text as PDF text. All boxes become re-editable.
 pub fn commit_page_edit(s: &mut App) {
     sync_tab(s);
-    let Some(m) = s.edit.scan_edit.mode.take() else { return };
+    let Some(mut m) = s.edit.scan_edit.mode.take() else { return };
+    for b in &mut m.boxes {
+        if let Some(te) = b.editing.as_ref() { b.text = te.text.clone(); }
+    }
     let mut areas = Vec::new();
     for b in &m.boxes {
         areas.push([b.origin[0] - 0.5, b.origin[1] - 0.5, b.origin[2] + 0.5, b.origin[3] + 0.5]);
@@ -350,9 +354,6 @@ pub fn page_edit_bar(s: &App, k: &Kit) -> Option<El> {
     let bold_at = b.map(|b| b.bold).unwrap_or(s.edit.scan_edit.bold);
     let colour_at = b.map(|b| b.colour).unwrap_or(s.edit.scan_edit.colour);
     let size_at = b.map(|b| b.size).unwrap_or_else(|| box_size_from_edit(s));
-    let mut size = TextEdit::default();
-    size.text = format!("{:.0}", size_at);
-    let _ = size;
     let bump = |delta: f64| move |s: &mut App| {
         apply_style_to_selected(s, |b| b.size = (b.size + delta).clamp(6.0, 72.0));
         let v = s.edit.scan_edit.size.text.trim().parse::<f64>().unwrap_or(12.0);
@@ -515,6 +516,9 @@ pub fn on_drag(s: &mut App, page: usize, pt: [f64; 2], d: &Drag) -> bool {
                     m.grab = Some(Grab { page, from: pt, start, rect: start, handle: Some(h), room, going: false });
                     return true;
                 }
+                if let Some(te) = m.boxes[m.selected].editing.as_ref() {
+                    m.boxes[m.selected].text = te.text.clone();
+                }
                 if let Some(i) = m.boxes.iter().position(|b| inside(&b.rect, pt, z)) {
                     m.selected = i;
                     let mut te = TextEdit::new(m.boxes[i].text.clone());
@@ -527,7 +531,9 @@ pub fn on_drag(s: &mut App, page: usize, pt: [f64; 2], d: &Drag) -> bool {
                     return true;
                 }
                 // Blank space: stop inline typing, keep edit mode open.
-                for b in &mut m.boxes { b.editing = None; }
+                for b in &mut m.boxes {
+                    if let Some(te) = b.editing.take() { b.text = te.text; }
+                }
                 false
             }
             Phase::Move => {
@@ -661,9 +667,7 @@ pub fn overlay(s: &App, i: usize, z: f32, k: &Kit, mut e: El) -> El {
             if let Some(te) = b.editing.as_ref() {
                 let input = TextInput::new(te).width(Some((w - 4.0).max(24.0)))
                     .on_edit(move |s: &mut App| {
-                        let te = s.edit.scan_edit.mode.as_mut()
-                            .and_then(|m| m.boxes.get_mut(n)).and_then(|b| b.editing.as_mut());
-                        te
+                        s.edit.scan_edit.mode.as_mut().unwrap().boxes[n].editing.as_mut().unwrap()
                     })
                     .build(k).key(format!("page-edit-input-{n}"));
                 box_el = box_el.child(input);
@@ -1008,7 +1012,7 @@ mod tests {
                 EditBox { rect: [10.0, 50.0, 80.0, 70.0], origin: [10.0, 50.0, 80.0, 70.0],
                     text: "第二条".into(), original: "第二条".into(), font: 0, size: 14.0,
                     bold: false, colour: 0, editing: None },
-            ], selected: 0, deleted: Vec::new(), grab: None, adding: false, note: None });
+            ], selected: 0, deleted: Vec::new(), grab: None, adding: false, hover_handle: None, note: None });
         let e = overlay(&app, 0, 1.0, &k, el());
         assert_eq!(e.children.len(), 2 + 8, "two boxes plus 8 handles for the selected one");
         assert!(page_edit_bar(&app, &k).is_some(), "contextual edit bar replaces the ribbon");

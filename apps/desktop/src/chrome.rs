@@ -597,6 +597,9 @@ pub fn narrow_frame(s: &App) -> bool {
 /// The frame's one toolbar: the sidebar toggle and the page at its leading end; the tool group
 /// in the middle (`tools.rs`); layout, zoom, Find and ⋯ at its trailing end. Empty space moves
 /// the window, as the band above does; a right-click customises the group.
+/// Redo arrow: the theme's Undo arrow mirrored horizontally (it has no Redo icon of its own).
+pub static REDO: Icon = Icon { name: "redo", view: 16.0, body: r#"<g transform="matrix(-1 0 0 1 16 0)"><path d="M2.5 6.5H12.5C13.0523 6.5 13.5 6.94772 13.5 7.5V10.5C13.5 11.0523 13.0523 11.5 12.5 11.5H8.5M5.5 9.5L2.5 6.5L5.5 3.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/></g>"# };
+
 pub fn toolbar(s: &App, k: &Kit) -> El {
     let c = &k.c;
     // A narrow frame (a small window with the sidebar open) drops zoom − and + (the zoom's menu
@@ -622,8 +625,7 @@ pub fn toolbar(s: &App, k: &Kit) -> El {
                 .key("undo").preserve_focus_on_press(true),
         );
         lead = lead.child(
-            tool(&ic::OUTLINE_UNDO, t::redo(), crate::keymap::label("redo"))
-                .mirror_in_rtl(true)
+            tool(&crate::chrome::REDO, t::redo(), crate::keymap::label("redo"))
                 .disabled(!crate::edit::can_redo(s))
                 .on_press(|s: &mut App| crate::edit::redo(s))
                 .build(k)
@@ -1703,7 +1705,7 @@ pub fn frame(s: &App, k: &Kit, sidebar: bool, notes: bool, content: El) -> El {
         .clip_rounded(FRAME_RADIUS)
         // With no tab, or one that couldn't open (or is locked), there's nothing for the toolbar
         // to say.
-        .children(crate::ribbon::ribbon(s, k))
+        .children(crate::edit::scan_edit::page_edit_bar(s, k).or_else(|| crate::ribbon::ribbon(s, k)))
         .children(s.tab().is_some_and(|t| t.error.is_none()).then(|| toolbar(s, k)))
         .children(crate::edit::crop::row_el(s, k))
         .children(crate::scan::row_el(s, k))
