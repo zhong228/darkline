@@ -477,19 +477,25 @@ pub fn resolve_url(manifest_url: &str, reference: &str) -> Option<String> {
         return None;
     }
     let path = rest.split_once('/').map_or("", |(_, path)| path);
-    let (mut segments, relative): (Vec<&str>, &str) = match reference.strip_prefix('/') {
-        Some(absolute) => (Vec::new(), absolute),
+    // An absolute reference like "/release/hex/files/..." names a path under the manifest's
+    // owner on the same host (github.com/<owner>/release/...), so keep the owner segment.
+    let (mut segments, relative, floor): (Vec<&str>, &str, usize) = match reference.strip_prefix('/') {
+        Some(absolute) => {
+            let owner = path.split('/').next().filter(|s| !s.is_empty());
+            (owner.into_iter().collect(), absolute, 1)
+        }
         None => {
             let mut base: Vec<&str> = path.split('/').collect();
             base.pop();
-            (base, reference)
+            (base, reference, 0)
         }
     };
     for segment in relative.split('/') {
         match segment {
             "." => {}
             ".." => {
-                segments.pop()?;
+                if segments.len() <= floor { return None; }
+                segments.pop();
             }
             segment => segments.push(segment),
         }
