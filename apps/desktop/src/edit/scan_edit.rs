@@ -319,4 +319,13 @@ mod tests {
         assert_eq!(fit_size([0.0, 0.0, 20.0, 20.0]), 14.0);
         assert_eq!(fit_size([0.0, 0.0, 30.0, 30.0]), 22.0);
     }
+
+    #[test]
+    fn font_choices_map_to_system_families() {
+        assert_eq!(chosen_font(0, false), edit::FontSpec::System("SimSun".into()));
+        assert_eq!(chosen_font(0, true), edit::FontSpec::System("SimHei".into()));
+        assert_eq!(chosen_font(2, false), edit::FontSpec::System("Microsoft YaHei".into()));
+        assert_eq!(FONTS.len(), 5);
+        assert_eq!(COLOURS.len(), 3);
+    }
 }
