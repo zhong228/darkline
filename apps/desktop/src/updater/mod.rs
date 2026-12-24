@@ -36,7 +36,9 @@ use state::{Available, Core, Phase, Plan, StagedUpdate, build_channel as build_c
 pub use state::{CHANNELS, Off, Status, UpdateNow, Why};
 
 const ARTIFACT: &str = "desktop";
-const ORIGIN: &str = "https://github.com/zhong228/release";
+// Raw GitHub content serves the static release manifests from our own `zhong228/release` repo.
+// github.com/<owner>/<repo>/<path> is an HTML page (404 for JSON), not raw file bytes.
+const ORIGIN: &str = "https://raw.githubusercontent.com/zhong228/release/main";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// build.rs: set when the Release workflow stamped this build's version (`READER_VERSION`). A
 /// build from a checkout has none, and never checks.

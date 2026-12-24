@@ -464,12 +464,15 @@ pub fn decide(
 pub fn resolve_url(manifest_url: &str, reference: &str) -> Option<String> {
     let rest = manifest_url.strip_prefix("https://")?;
     let host = rest.split_once('/').map_or(rest, |(host, _)| host);
+    // Manifests live on raw.githubusercontent.com, while release assets are on github.com;
+    // both are GitHub's own hosts and the owner check below keeps them on this account.
+    let target_host = host.strip_prefix("raw.").unwrap_or(host);
     if reference.contains("://") {
-        let path = reference.strip_prefix(&format!("https://{host}/"))?;
+        let path = reference.strip_prefix(&format!("https://{target_host}/"))?;
         // A full URL on this host must stay on the manifest's owner and name a normal path.
         let owner = rest.split_once('/').map_or("", |(_, p)| p).split('/').next();
         if path.split('/').any(|s| s == "..") || path.split('/').next() != owner { return None; }
-        return Some(format!("https://{host}/{path}"));
+        return Some(format!("https://{target_host}/{path}"));
     }
     if reference.starts_with("//")
         || reference.contains(['?', '#', '\\'])
@@ -503,7 +506,7 @@ pub fn resolve_url(manifest_url: &str, reference: &str) -> Option<String> {
             segment => segments.push(segment),
         }
     }
-    Some(format!("https://{host}/{}", segments.join("/")))
+    Some(format!("https://{target_host}/{}", segments.join("/")))
 }
 
 #[cfg(test)]
@@ -631,6 +634,14 @@ mod tests {
         ] {
             assert_eq!(resolve_url(manifest, refused), None, "{refused}");
         }
+    }
+
+    #[test]
+    fn raw_manifest_resolves_release_assets_on_github() {
+        let manifest = "https://raw.githubusercontent.com/zhong228/release/main/jianji/desktop/stable.json";
+        let asset = "https://github.com/zhong228/jianji.PDF/releases/download/v1.5.0-beta.13/jianji-setup-1.5.0-beta.13-windows-x64.exe";
+        assert_eq!(resolve_url(manifest, asset).as_deref(), Some(asset));
+        assert_eq!(resolve_url(manifest, "https://github.com/other/repo/file.exe"), None);
     }
 
     #[test]

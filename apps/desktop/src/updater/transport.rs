@@ -58,7 +58,8 @@ fn https(user_agent: &str, max_time: Duration) -> Command {
 /// protocol already resolved on the manifest's host, and every downloaded byte is checked against
 /// the manifest's size and SHA-256 before use.
 fn mirror(url: &str) -> Option<String> {
-    url.starts_with("https://github.com/").then(|| format!("https://gh-proxy.com/{url}"))
+    (url.starts_with("https://github.com/") || url.starts_with("https://raw.githubusercontent.com/"))
+        .then(|| format!("https://gh-proxy.com/{url}"))
 }
 
 /// curl's own words for a failure ("Could not resolve host: github.com/zhong228"), without its name.
