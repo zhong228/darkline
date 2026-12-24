@@ -338,8 +338,10 @@ fn raster_patch(d: &mut EditDoc, cx: &mut Ctx, ctm: Affine, region: kurbo::Rect)
 }
 
 /// Make the pictures `raster_patch` asked for: page `page` as it is in `d` (its content not yet
-/// replaced), drawn over each region, the areas (page space) blank in it.
-fn fill_rasters(d: &mut EditDoc, page: usize, patches: &[(Ref, reader_core::PixelRect, f32)], areas: &[[f64; 4]]) -> Result<()> {
+/// replaced), drawn over each region, the areas (page space) blank in it. When `inpaint` is set,
+/// the blank pixels are reconstructed from the nearest clean scan rows above and below, so the
+/// paper's own grain and shading continue through the erased text without a rectangular patch.
+fn fill_rasters(d: &mut EditDoc, page: usize, patches: &[(Ref, reader_core::PixelRect, f32)], areas: &[[f64; 4]], inpaint: bool) -> Result<()> {
     if patches.is_empty() {
         return Ok(());
     }
@@ -349,16 +351,42 @@ fn fill_rasters(d: &mut EditDoc, page: usize, patches: &[(Ref, reader_core::Pixe
         let req = reader_core::RenderRequest { annotations: false, ..reader_core::RenderRequest::page(page, *s).region(*px) };
         let b = doc.render(&req, &reader_core::CancelToken::new())?;
         let (w, h) = (b.width as usize, b.height as usize);
+        let mut mask = vec![false; w * h];
+        for y in 0..h {
+            for x in 0..w {
+                let (cx, cy) = ((px.x as f64 + x as f64 + 0.5) / *s as f64, (px.y as f64 + y as f64 + 0.5) / *s as f64);
+                mask[y * w + x] = areas.iter().any(|a| cx >= a[0] && cx <= a[2] && cy >= a[1] && cy <= a[3]);
+            }
+        }
         let mut rgb = Vec::with_capacity(w * h * 3);
         for y in 0..h {
             for x in 0..w {
-                // The pixel's centre on the page: blank inside an area.
-                let (cx, cy) = ((px.x as f64 + x as f64 + 0.5) / *s as f64, (px.y as f64 + y as f64 + 0.5) / *s as f64);
                 let i = (y * w + x) * 4;
-                if areas.iter().any(|a| cx >= a[0] && cx <= a[2] && cy >= a[1] && cy <= a[3]) {
-                    rgb.extend_from_slice(&[255, 255, 255]);
-                } else {
+                if !mask[y * w + x] {
                     rgb.extend_from_slice(&b.data[i..i + 3]);
+                } else if inpaint {
+                    // Nearest clean row above and below in this column, blended by distance:
+                    // keeps the horizontal paper texture and any vertical shading of the scan.
+                    let above = (0..y).rev().find(|&r| !mask[r * w + x]);
+                    let below = (y + 1..h).find(|&r| !mask[r * w + x]);
+                    let sample = |r: usize| -> [u8; 3] {
+                        let o = (r * w + x) * 4;
+                        [b.data[o], b.data[o + 1], b.data[o + 2]]
+                    };
+                    let colour = match (above, below) {
+                        (Some(a), Some(c)) => {
+                            let (da, dc) = ((y - a) as f64, (c - y) as f64);
+                            let (pa, pc) = (sample(a), sample(c));
+                            let t = da / (da + dc);
+                            [0, 1, 2].map(|k| ((pa[k] as f64 * (1.0 - t) + pc[k] as f64 * t).round() as u8))
+                        }
+                        (Some(a), None) => sample(a),
+                        (None, Some(c)) => sample(c),
+                        (None, None) => [255, 255, 255],
+                    };
+                    rgb.extend_from_slice(&colour);
+                } else {
+                    rgb.extend_from_slice(&[255, 255, 255]);
                 }
             }
         }
@@ -1614,7 +1642,7 @@ pub fn redact(d: &mut EditDoc, areas: &[(usize, Vec<[f64; 4]>)], images: &[Redac
         lost.insert(pid, std::mem::take(&mut cx.mcids));
         // The pictures of what couldn't be cut, from the page as it still is in `d`.
         let patches = std::mem::take(&mut cx.raster);
-        fill_rasters(d, *p, &patches, rects)?;
+        fill_rasters(d, *p, &patches, rects, fill.is_none())?;
         // Annotations touching an area go first: the resources of the ones that survive are
         // still needed when the page's are pruned below.
         let t = g.to_page();

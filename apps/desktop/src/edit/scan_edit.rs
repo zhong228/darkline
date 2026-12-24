@@ -15,7 +15,7 @@ use crate::app::App;
 use crate::edit::markup::Tool;
 use reader_i18n::t;
 use reader_ops::edit::{self, Op, OpResult};
-use rune::{self, Color, Cursor, Drag, El, Phase, TextEdit, Tx, col, el, row, text};
+use rune::{self, Color, Cursor, Drag, El, Phase, TextEdit, TextStyle, Tx, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Dialog, Kit, Placement, Popover, TextInput};
 
 /// Common Chinese document fonts, shown by their familiar names and mapped to system families.
@@ -307,6 +307,14 @@ fn selected_box(m: &PageEdit) -> Option<&EditBox> {
     m.boxes.get(m.selected)
 }
 
+fn bump_inline(delta: f64) -> impl Fn(&mut App) {
+    move |s: &mut App| {
+        apply_style_to_selected(s, |b| b.size = (b.size + delta).clamp(6.0, 72.0));
+        let v = s.edit.scan_edit.size.text.trim().parse::<f64>().unwrap_or(12.0);
+        s.edit.scan_edit.size.text = format!("{:.0}", (v + delta).clamp(6.0, 72.0));
+    }
+}
+
 fn apply_style_to_selected(s: &mut App, f: impl FnOnce(&mut EditBox)) {
     if let Some(m) = s.edit.scan_edit.mode.as_mut()
         && m.active
@@ -392,11 +400,12 @@ pub fn commit_page_edit(s: &mut App) {
         areas.push([r[0] - 0.5, r[1] - 0.5, r[2] + 0.5, r[3] + 0.5]);
     }
     if areas.is_empty() { return; }
-    let paper = m.boxes.iter().find(|b| b.changed).map(|b| b.paper).unwrap_or([1.0; 3]);
     let Some(ed) = super::editor(s) else { return };
     let page_areas = vec![(m.page, areas)];
     let Ok(images) = edit::redact::images_under(&ed.doc, &page_areas) else { return };
-    if super::apply(s, Op::Redact { areas: page_areas, images, fill: Some(paper), terms: vec![], remove_hidden: false }).is_none() { return; }
+    // `fill: None` asks redaction to reconstruct the scan's own paper from nearby clean rows
+    // instead of painting a flat rectangle, so no white patch or frame is left around the words.
+    if super::apply(s, Op::Redact { areas: page_areas, images, fill: None, terms: vec![], remove_hidden: false }).is_none() { return; }
     for b in &m.boxes {
         if !b.changed || b.text.trim().is_empty() { continue; }
         let font = chosen_font(b.font, b.bold);
@@ -479,25 +488,9 @@ pub fn page_edit_bar(s: &App, k: &Kit) -> Option<El> {
             .on_press(cancel_page_edit).build(k).key("page-edit-cancel"))
         .child(Button::new("退出编辑").variant(ButtonVariant::Submit).control_size(ControlSize::Small)
             .on_press(|s: &mut App, _tx: &mut Tx| commit_page_edit(s)).build(k).key("page-edit-done"));
-    let text_input = TextInput::new(&s.edit.scan_edit.page_text)
-        .width(Some(180.0))
-        .on_edit(|s: &mut App| &mut s.edit.scan_edit.page_text)
-        .on_change(|s: &mut App, _tx: &mut Tx| {
-            let text = s.edit.scan_edit.page_text.text.clone();
-            if let Some(m) = s.edit.scan_edit.mode.as_mut()
-                && m.active
-                && let Some(b) = m.boxes.get_mut(m.selected)
-            {
-                b.text = text;
-                b.changed = true;
-            }
-        })
-        .build(k).key("page-edit-text-input");
-    let bar = row().key("page-edit-bar").w_full().gap(10.0).center_y().px(14.0).py(6.0).flex_wrap()
-        .child(text("文本编辑").font(k.ty.body_medium).color(k.c.text_strong))
+    let bar = row().key("page-edit-bar").w_full().gap(8.0).center_y().px(14.0).py(6.0).flex_wrap()
+        .child(text("编辑文字").font(k.ty.body_medium).color(k.c.text_strong))
         .child(el().key("page-edit-rule").w(1.0).h(26.0).fill(k.c.border_muted))
-        .child(text("修改内容").font(k.ty.small).color(k.c.text_muted))
-        .child(text_input)
         .child(text("字体").font(k.ty.small).color(k.c.text_muted))
         .child(fonts)
         .child(text("字号").font(k.ty.small).color(k.c.text_muted))
@@ -513,10 +506,7 @@ pub fn page_edit_bar(s: &App, k: &Kit) -> Option<El> {
         .child(colours)
         .child(el().key("page-edit-rule-2").w(1.0).h(26.0).fill(k.c.border_muted))
         .child(actions);
-    Some(col().key("page-edit-shell").w_full().min_h(crate::ribbon::RIBBON_H)
-        .child(row().w_full().px(14.0).py(2.0)
-            .child(text("点击页面上任意文字，在上方「修改内容」输入新文字；可调整字体字号、拖动选框；完成后点「退出编辑」")
-                .font(k.ty.small).color(k.c.text_muted)))
+    Some(col().key("page-edit-shell").w_full().min_h(68.0)
         .child(bar)
         .child(el().key("page-edit-foot").w_full().h(1.0).fill(k.c.border_muted)))
 }
@@ -821,11 +811,68 @@ pub fn overlay(s: &App, i: usize, z: f32, k: &Kit, mut e: El) -> El {
         }
         if let Some(b) = m.boxes.get(m.selected) {
             let [x0, y0, x1, y1] = b.rect.map(|v| v as f32 * z);
-            let w = (x1 - x0).max(12.0);
-            let h = (y1 - y0).max(12.0);
-            e = e.child(el().key("scan-edit-trigger")
-                .absolute(x0, y0).size(w, h)
-                .border(1.5, k.c.border_focus).cursor(Cursor::Move));
+            let w = (x1 - x0).max(40.0);
+            let h = (y1 - y0).max(18.0);
+            let bg = Color { r: b.paper[0] as f32, g: b.paper[1] as f32, b: b.paper[2] as f32, a: 1.0 };
+            let ink = COLOURS.get(b.colour).map(|c| c.1).unwrap_or([0.0; 3]);
+            let ink = Color { r: ink[0] as f32, g: ink[1] as f32, b: ink[2] as f32, a: 1.0 };
+            // WPS-style inline editor: the words are edited right where they sit on the page,
+            // on a paper-matched background, with only a thin focus line and 8 handles.
+            let style = TextStyle { size: (b.size as f32 * z).max(8.0), weight: if b.bold { 700.0 } else { 400.0 }, line_height: h, ..k.ty.ui };
+            let field = TextInput::new(&s.edit.scan_edit.page_text)
+                .text_style(style)
+                .on_edit(|s: &mut App| &mut s.edit.scan_edit.page_text)
+                .on_change(|s: &mut App, _tx: &mut Tx| {
+                    let text = s.edit.scan_edit.page_text.text.clone();
+                    if let Some(m) = s.edit.scan_edit.mode.as_mut()
+                        && let Some(b) = m.boxes.get_mut(m.selected)
+                    {
+                        b.text = text;
+                        b.changed = true;
+                    }
+                })
+                .build(k)
+                .key("scan-edit-inline-input")
+                .absolute(x0, y0).w(w).h(h)
+                .px(0.0).py(0.0)
+                .fill(bg).color(ink)
+                .caret(ink, k.selection())
+                .border(1.0, k.c.border_focus);
+            e = e.child(field);
+            // Compact contextual strip right above the box (font, size, bold, colour, done).
+            let font = FONTS[b.font.min(FONTS.len() - 1)].0;
+            let mut mini = row().key("scan-edit-inline-bar").gap(3.0).center_y()
+                .px(6.0).py(3.0).radius(k.radius.md).fill(k.c.surface_raised).border(1.0, k.c.border_base)
+                .child(Button::new(font).variant(ButtonVariant::GhostMuted).control_size(ControlSize::Small)
+                    .help("切换字体").on_press(|s: &mut App| {
+                        apply_style_to_selected(s, |b| b.font = (b.font + 1) % FONTS.len());
+                        let f = s.edit.scan_edit.mode.as_ref().and_then(|m| m.boxes.get(m.selected)).map(|b| b.font).unwrap_or(0);
+                        s.edit.scan_edit.font = f;
+                    }).build(k).key("scan-edit-inline-font"))
+                .child(Button::new("A-").variant(ButtonVariant::GhostMuted).control_size(ControlSize::Small)
+                    .on_press(bump_inline(-1.0)).build(k).key("scan-edit-inline-smaller"))
+                .child(text(format!("{:.0}", b.size)).font(k.ty.small).color(k.c.text_base))
+                .child(Button::new("A+").variant(ButtonVariant::GhostMuted).control_size(ControlSize::Small)
+                    .on_press(bump_inline(1.0)).build(k).key("scan-edit-inline-bigger"))
+                .child(Button::new("B").variant(if b.bold { ButtonVariant::Submit } else { ButtonVariant::GhostMuted })
+                    .control_size(ControlSize::Small).help("加粗")
+                    .on_press(|s: &mut App| {
+                        apply_style_to_selected(s, |b| b.bold = !b.bold);
+                        s.edit.scan_edit.bold = !s.edit.scan_edit.bold;
+                    }).build(k).key("scan-edit-inline-bold"));
+            for (ci, (_, rgb)) in COLOURS.iter().enumerate() {
+                let c = Color { r: rgb[0] as f32, g: rgb[1] as f32, b: rgb[2] as f32, a: 1.0 };
+                mini = mini.child(el().key(format!("scan-edit-inline-colour-{ci}")).size(14.0, 14.0).radius(7.0)
+                    .fill(c).border(1.0, k.c.border_base).cursor(Cursor::Pointer)
+                    .on_press(move |s: &mut App| {
+                        apply_style_to_selected(s, |b| b.colour = ci);
+                        s.edit.scan_edit.colour = ci;
+                    }));
+            }
+            mini = mini.child(Button::new("完成").variant(ButtonVariant::Submit).control_size(ControlSize::Small)
+                .on_press(|s: &mut App, _tx: &mut Tx| commit_page_edit(s)).build(k).key("scan-edit-inline-done"));
+            let bar_y = (y0 - 34.0).max(2.0);
+            e = e.child(mini.absolute((x0 - 2.0).max(2.0), bar_y));
             let pts = handle_points(&[x0 as f64, y0 as f64, x1 as f64, y1 as f64]);
             for (n, c) in pts.iter().enumerate() {
                 let cur = match n {
@@ -978,9 +1025,8 @@ fn apply_picked(s: &mut App) {
         Ok(i) => i,
         Err(e) => { reader_log::error!("scan edit: images under word: {e}"); return; }
     };
-    let paper = sample_paper(s, p.page, p.rect);
     let Some(OpResult::Redacted(_)) = super::apply(s, Op::Redact {
-        areas, images, fill: Some(paper), terms: vec![], remove_hidden: false,
+        areas, images, fill: None, terms: vec![], remove_hidden: false,
     }) else { return };
     let font = chosen_font(s.edit.scan_edit.font, s.edit.scan_edit.bold);
     let size = s.edit.scan_edit.size.text.trim().parse::<f64>().unwrap_or_else(|_| fit_size(p.rect)).clamp(6.0, 72.0);
@@ -1064,7 +1110,7 @@ fn apply_dialog(s: &mut App) {
     let areas = vec![(page, rects.clone())];
     let Some(ed) = super::editor(s) else { return };
     let Ok(images) = edit::redact::images_under(&ed.doc, &areas) else { return };
-    if super::apply(s, Op::Redact { areas, images, fill: Some([1.0, 1.0, 1.0]), terms: vec![], remove_hidden: false }).is_none() { return; }
+    if super::apply(s, Op::Redact { areas, images, fill: None, terms: vec![], remove_hidden: false }).is_none() { return; }
     let font = chosen_font(s.edit.scan_edit.font, s.edit.scan_edit.bold);
     let size = s.edit.scan_edit.size.text.trim().parse::<f64>().unwrap_or_else(|_| fit_size(rects[0])).clamp(6.0, 72.0);
     let color = COLOURS.get(s.edit.scan_edit.colour).map(|c| c.1).unwrap_or([0.0, 0.0, 0.0]);
@@ -1164,7 +1210,7 @@ mod tests {
                     bold: false, colour: 0, editing: None, changed: false, paper: [1.0; 3] },
             ], selected: 0, active: true, deleted: Vec::new(), grab: None, adding: false, hover_handle: None, hover_box: None, note: None });
         let e = overlay(&app, 0, 1.0, &k, el());
-        assert_eq!(e.children.len(), 1 + 8, "only the selected frame plus its 8 handles are drawn");
+        assert_eq!(e.children.len(), 2 + 8, "inline editor, compact format bar and 8 handles are drawn");
         assert!(page_edit_bar(&app, &k).is_some(), "contextual edit bar replaces the ribbon");
         let mut layer = Vec::new();
         floating(&app, &k, &mut layer);

@@ -818,12 +818,15 @@ fn table() -> Vec<Command> {
                 crate::edit::markup::command(s, crate::edit::markup::Tool::Text);
             }
         }).after_standard().tool("edit-text", &crate::edit::text_edit::ICON).sub_(msg::MARK_UP, msg::MARKUP_EDIT_TEXT),
-        item("Edit", msg::SIGN, per("ctrl+cmd+k", "ctrl+shift+k", "ctrl+shift+k"), |s, _| crate::edit::sign::start(s)).after_standard().tool("sign", &crate::edit::sign::SIGN),
+        // The signature and stamp library popovers anchor to their ▾ in the 保护 tab (index 6),
+        // so a shortcut from any other tab brings that tab forward before opening them.
+        item("Edit", msg::SIGN, per("ctrl+cmd+k", "ctrl+shift+k", "ctrl+shift+k"), |s, _| { s.ribbon_tab = 6; crate::edit::sign::start(s) }).after_standard().tool("sign", &crate::edit::sign::SIGN),
+        plain("Edit", msg::SIGN_CREATE, |s, _| { s.ribbon_tab = 6; crate::edit::sign::open_create(s) }).after_standard().id_("sign-new").doc(),
         #[cfg(feature = "fs")]
-        plain("Edit", msg::CERT_COMMAND, |s, _| crate::edit::sign::certificate::open(s)).after_standard().doc(),
+        plain("Edit", msg::CERT_COMMAND, |s, _| { s.ribbon_tab = 6; crate::edit::sign::certificate::open(s) }).after_standard().id_("cert-command").doc(),
         #[cfg(not(feature = "fs"))]
-        plain("Edit", msg::CERT_COMMAND, |s, _| crate::signatures::sign(s)).after_standard().doc(),
-        item("Edit", msg::STAMPS, per("ctrl+cmd+j", "ctrl+shift+j", "ctrl+shift+j"), |s, _| crate::edit::stamping::start(s)).after_standard().tool("stamps", &crate::edit::stamping::ICON),
+        plain("Edit", msg::CERT_COMMAND, |s, _| { s.ribbon_tab = 6; crate::signatures::sign(s) }).after_standard().id_("cert-command").doc(),
+        item("Edit", msg::STAMPS, per("ctrl+cmd+j", "ctrl+shift+j", "ctrl+shift+j"), |s, _| { s.ribbon_tab = 6; crate::edit::stamping::start(s) }).after_standard().tool("stamps", &crate::edit::stamping::ICON),
         plain("Edit", msg::STAMP, |s, tx| crate::edit::document::pick(s, "stamp", tx)).after_standard().tool("stamp", &crate::tools::STAMP),
         plain("Edit", msg::REMOVE_WATERMARKS, crate::edit::watermarks::open).after_standard().id_("remove-watermarks").keywords_(msg::KW_WATERMARKS).when(has_document).doc(),
         plain("Edit", msg::HEADER_FOOTER, |s, tx| crate::edit::document::pick(s, "header-footer", tx)).after_standard().tool("header-footer", &crate::tools::HEADER_FOOTER).keywords_(msg::KW_HEADER_FOOTER).when(has_document).doc(),
