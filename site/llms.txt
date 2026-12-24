@@ -23,7 +23,7 @@
 - [Complete Plain-Text Reference (llms-full.txt)](%SITE_URL%/llms-full.txt): self-contained documentation of 简记PDF's capabilities, platforms, CLI commands, MCP setup, security model, and install links
 - [Downloads & Guides as Markdown (index.md)](%SITE_URL%/index.md): clean Markdown companion listing all desktop downloads, install commands, and page links
 - [XML Sitemap](%SITE_URL%/sitemap.xml): canonical URL index for search and indexing engines
-- [Source Code on GitHub](https://github.com/zhong228/darkline): Rust workspace source code, issues, releases, and MIT / Apache-2.0 licensing
+- [Source Code on GitHub](https://github.com/zhong228/jianji.PDF): Rust workspace source code, issues, releases, and MIT / Apache-2.0 licensing
 
 ## Optional
 

@@ -19,8 +19,8 @@
         { "binding": "WASM", "bucket_name": "jianji-dev-web-assets" }
       ],
       "routes": [
-        { "pattern": "dev.github.com/zhong228/darkline", "zone_id": "77f0606f3940695f194f6471aeb06b33" },
-        { "pattern": "dev.github.com/zhong228/darkline/*", "zone_id": "77f0606f3940695f194f6471aeb06b33" }
+        { "pattern": "dev.github.com/zhong228/jianji.PDF", "zone_id": "77f0606f3940695f194f6471aeb06b33" },
+        { "pattern": "dev.github.com/zhong228/jianji.PDF/*", "zone_id": "77f0606f3940695f194f6471aeb06b33" }
       ]
     },
     "production": {
@@ -31,8 +31,8 @@
         { "binding": "WASM", "bucket_name": "jianji-production-web-assets" }
       ],
       "routes": [
-        { "pattern": "github.com/zhong228/darkline", "zone_id": "e939e38afc3433ef27214cc087dc5ba3" },
-        { "pattern": "github.com/zhong228/darkline/*", "zone_id": "e939e38afc3433ef27214cc087dc5ba3" }
+        { "pattern": "github.com/zhong228/jianji.PDF", "zone_id": "e939e38afc3433ef27214cc087dc5ba3" },
+        { "pattern": "github.com/zhong228/jianji.PDF/*", "zone_id": "e939e38afc3433ef27214cc087dc5ba3" }
       ]
     }
   }

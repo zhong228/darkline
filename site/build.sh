@@ -5,9 +5,9 @@
 # Without either, the pages are built on their own in a second or two and nothing links to /app/.
 set -euo pipefail
 cd "$(dirname "$0")"
-SITE_URL="${SITE_URL:-https://github.com/zhong228/darkline}"
+SITE_URL="${SITE_URL:-https://github.com/zhong228/jianji.PDF}"
 SITE_URL="${SITE_URL%/}"
-RELEASE_CHANNEL="${RELEASE_CHANNEL:-$([ "$SITE_URL" = "https://github.com/zhong228/darkline" ] && echo stable || echo dev)}"
+RELEASE_CHANNEL="${RELEASE_CHANNEL:-$([ "$SITE_URL" = "https://github.com/zhong228/jianji.PDF" ] && echo stable || echo dev)}"
 OUT="dist/jianji"
 APP="${WEB_APP_DIR:-}"
 for a in "$@"; do

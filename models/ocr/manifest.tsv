@@ -1,7 +1,7 @@
 # PP-OCR model manifest: the files published for the `ocr-models` artifact.
 #
 # Tab-separated columns: target, filename, kind, sha256, source, source_sha256.
-#   upstream  source is the file's URL in a release of zhong228/darkline (the
+#   upstream  source is the file's URL in a release of zhong228/jianji.PDF (the
 #             only host prepare accepts); source_sha256 is its SHA-256 (the
 #             same as sha256). The ocr-models-source-1.0.0 release mirrors
 #             PaddlePaddle's ONNX exports byte for byte; each sha256 was
