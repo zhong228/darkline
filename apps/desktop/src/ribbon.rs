@@ -31,7 +31,7 @@ const TABS: &[Tab] = &[
         Group { name: "页眉页脚", ids: &["header-footer", "number", "bookmark", "place-text-box"] },
     ]},
     Tab { name: "编辑", groups: &[
-        Group { name: "内容修订", ids: &["crop", "redact", "flatten-forms-and-markup", "flatten"] },
+        Group { name: "内容修订", ids: &["crop", "redact", "flatten-forms-and-markup"] },
         Group { name: "清理与处理", ids: &["remove-watermarks", "remove-metadata", "convert-to-greyscale", "repair-accessibility", "arrange-on-sheets"] },
     ]},
     Tab { name: "页面", groups: &[
@@ -54,7 +54,7 @@ const TABS: &[Tab] = &[
         Group { name: "签名", ids: &["sign", "signatures"] },
     ]},
     Tab { name: "转换", groups: &[
-        Group { name: "导出", ids: &["export-images", "export-embedded-images", "save-as-pdfa", "save-as-pdf", "snapshot"] },
+        Group { name: "导出", ids: &["export-images", "export-embedded-images", "save-as-pdfa", "save-as-pdf"] },
         Group { name: "合并与优化", ids: &["merge-pdfs", "create-pdf-from-images", "reduce"] },
     ]},
     Tab { name: "扫描件", groups: &[
@@ -112,8 +112,6 @@ fn fallback_icon(id: &str) -> Option<&'static Icon> {
         "rescan-pages" => &ic::REFRESH,
         "stop-scanning" => &ic::STOP,
         "scan-edit" => &ic::EDIT,
-        "flatten" => &tools::FLATTEN,
-        "snapshot" => &tools::SNAPSHOT,
         _ => return None,
     })
 }
