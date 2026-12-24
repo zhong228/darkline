@@ -1,0 +1,36 @@
+name: TMP release
+on: { push: { branches: [dev] } }
+permissions: { contents: write }
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      CI: ""
+      READER_VERIFY_INSTALL: "0"
+      READER_VERSION: "1.5.0-beta.14"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { toolchain: 1.99.1 }
+      - name: Full desktop tests
+        shell: bash
+        run: cargo test -p reader-desktop --lib -- --nocapture
+      - name: CLI tests
+        shell: bash
+        run: cargo test -p reader-cli
+      - name: Build
+        shell: bash
+        run: bash scripts/release-windows.sh dist
+      - name: Trim
+        shell: bash
+        run: rm -f dist/install.sh dist/install.ps1
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v1.5.0-beta.14 dist/* \\
+            --title "简记PDF 1.5.0 beta.14" \\
+            --notes "修复「编辑文字」：进入编辑不再覆盖或改写标题，点击任意字后在顶部「修改内容」输入框直接输入，支持字体字号加粗颜色、拖动选框与退出编辑一次性保存改动；检查更新改用 raw.githubusercontent.com 清单并优先走 gh-proxy.com 国内镜像全速下载（SHA-256 校验后回退源站）；Ribbon 全按钮图标+文字，补齐上游 flatten/snapshot 入口。上游功能全部保留。仅安装版与快捷版。" \\
+            --prerelease
