@@ -507,7 +507,7 @@ fn refresh(s: &mut App) {
     }
 }
 
-fn open_create(s: &mut App) {
+pub(crate) fn open_create(s: &mut App) {
     #[cfg(target_arch = "wasm32")]
     load_font();
     if let Some(old) = s.edit.sg.create.take()

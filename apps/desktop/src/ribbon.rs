@@ -20,24 +20,28 @@ struct Tab {
     groups: &'static [Group],
 }
 
-/// WPS-like tabs, in WPS's order, with no repeated commands.
+/// WPS-like tabs, in WPS's order, with no repeated commands. Each command lives under the
+/// category it belongs to: content creation under 插入, page organisation under 页面, markup
+/// under 批注, signing and stamping together under 保护, and scan OCR under 扫描件.
 const TABS: &[Tab] = &[
     Tab { name: "开始", groups: &[
         Group { name: "编辑文字", ids: &["edit-text", "text-box", "copy-text-box", "edit-text-box"] },
-        Group { name: "绘图与印章", ids: &["draw", "remove-last-mark", "stamp", "stamps"] },
+        Group { name: "绘图", ids: &["draw", "remove-last-mark"] },
     ]},
     Tab { name: "插入", groups: &[
         Group { name: "插入对象", ids: &["image", "take-snapshot", "snapshot-copy"] },
         Group { name: "页眉页脚", ids: &["header-footer", "number", "bookmark", "place-text-box"] },
+        Group { name: "水印与图章", ids: &["stamp"] },
     ]},
     Tab { name: "编辑", groups: &[
         Group { name: "内容修订", ids: &["crop", "redact", "flatten-forms-and-markup"] },
-        Group { name: "清理与处理", ids: &["remove-watermarks", "remove-metadata", "convert-to-greyscale", "repair-accessibility", "arrange-on-sheets"] },
+        Group { name: "清理与处理", ids: &["remove-watermarks", "remove-metadata", "convert-to-greyscale", "repair-accessibility"] },
     ]},
     Tab { name: "页面", groups: &[
-        Group { name: "页面组织", ids: &["insert", "delete-selected", "extract", "split", "make-booklet"] },
-        Group { name: "页面重排", ids: &["interleave", "interleave-reversed", "deinterleave", "select-odd-pages", "select-even-pages"] },
-        Group { name: "旋转与裁剪", ids: &["rotate-left", "rotate-right", "reverse-pages", "cover-page", "add-margins", "trim-margins"] },
+        Group { name: "页面组织", ids: &["insert", "delete-selected", "extract", "split"] },
+        Group { name: "页面重排", ids: &["interleave", "interleave-reversed", "deinterleave", "select-odd-pages", "select-even-pages", "reverse-pages"] },
+        Group { name: "旋转与裁剪", ids: &["rotate-left", "rotate-right", "cover-page", "add-margins", "trim-margins"] },
+        Group { name: "拼版", ids: &["make-booklet", "arrange-on-sheets"] },
         Group { name: "视图", ids: &["single-page", "two-pages", "page-grid", "split-view", "dark-pages", "right-to-left"] },
     ]},
     Tab { name: "批注", groups: &[
@@ -45,13 +49,14 @@ const TABS: &[Tab] = &[
         Group { name: "管理批注", ids: &["show-notes", "notes", "next-note", "previous-note", "show-annotation-counts"] },
     ]},
     Tab { name: "工具", groups: &[
-        Group { name: "文档", ids: &["print", "properties", "check-accessibility", "outline-generate", "back", "forward"] },
+        Group { name: "文档", ids: &["print", "properties", "check-accessibility", "outline-generate"] },
         Group { name: "检查", ids: &["show-size-breakdown", "show-fonts", "show-colour-spaces", "show-attachments", "show-page-boxes"] },
+        Group { name: "导航", ids: &["back", "forward"] },
         Group { name: "修复", ids: &["save-repaired-copy"] },
     ]},
     Tab { name: "保护", groups: &[
         Group { name: "加密与权限", ids: &["encrypt", "restrict-permissions", "show-security"] },
-        Group { name: "签名", ids: &["sign", "signatures"] },
+        Group { name: "签名与印章", ids: &["sign", "sign-new", "stamps", "signatures", "cert-command"] },
     ]},
     Tab { name: "转换", groups: &[
         Group { name: "导出", ids: &["export-images", "export-embedded-images", "save-as-pdfa", "save-as-pdf"] },
@@ -103,6 +108,8 @@ fn fallback_icon(id: &str) -> Option<&'static Icon> {
         "restrict-permissions" => &tools::LOCK_OPEN,
         "show-security" => &ic::SHIELD,
         "signatures" => &ic::CHECK,
+        "sign-new" => &ic::PLUS,
+        "cert-command" => &ic::CIRCLE_CHECK,
         "export-embedded-images" => &ic::OUTLINE_PHOTO,
         "save-as-pdfa" => &ic::FILE_DOCUMENT,
         "save-as-pdf" => &ic::DOWNLOAD,
@@ -145,7 +152,17 @@ fn button(s: &App, k: &Kit, id: &str) -> Option<El> {
         });
     }
     let e = b.build(k).key(format!("ribbon-{id}")).preserve_focus_on_press(true);
-    Some(if glyph.is_some() { e.h(48.0).px(5.0) } else { e })
+    let e = if glyph.is_some() { e.h(48.0).px(5.0) } else { e };
+    // Signatures and stamps keep their library ▾ beside the main button (as in upstream's
+    // toolbar): the popovers anchor to these triggers, so a saved signature can be chosen,
+    // replaced or deleted and a stamp library can actually be opened.
+    Some(match id {
+        "sign" => row().key("ribbon-sign-pill").center_y().gap(0.0)
+            .child(e).child(crate::edit::sign::arrow(s, k, false)),
+        "stamps" => row().key("ribbon-stamps-pill").center_y().gap(0.0)
+            .child(e).child(crate::edit::stamping::arrow(s, k, false)),
+        _ => e,
+    })
 }
 
 fn rule(k: &Kit, key: &str) -> El {
