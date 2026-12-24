@@ -1,12 +1,14 @@
-//! The WPS-style ribbon: a row of tabs above the document, each tab showing its commands as
-//! tidy groups with a small caption, so every action is visible without hunting through menus and
-//! nothing overflows. It reuses the one command table (`commands.rs`), so a ribbon button runs
-//! exactly what the menu, palette and shortcut run. Each command appears in exactly one tab.
+//! The WPS-style ribbon: every command is a tidy icon-over-label tile (like WPS / Feishu
+//! Documents), grouped under small captions, each command appearing in exactly one tab. It reuses
+//! the one command table (`commands.rs`), so a ribbon button runs exactly what the menu, palette
+//! and shortcut run.
 
 use crate::app::App;
 use crate::commands::{self, Command};
-use rune::{El, Tx, col, el, row, text};
+use crate::tools;
+use rune::{El, Icon, Tx, col, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
+use rune_theme_opencode::icons as ic;
 
 struct Group {
     name: &'static str,
@@ -61,7 +63,58 @@ const TABS: &[Tab] = &[
     ]},
 ];
 
-pub(crate) const RIBBON_H: f32 = 112.0;
+pub(crate) const RIBBON_H: f32 = 128.0;
+
+/// Icons for commands whose entry in `commands.rs` has no tool icon, so every ribbon tile has one.
+fn fallback_icon(id: &str) -> Option<&'static Icon> {
+    Some(match id {
+        "copy-text-box" => &ic::OUTLINE_COPY,
+        "edit-text-box" => &ic::EDIT,
+        "remove-last-mark" => &ic::OUTLINE_UNDO,
+        "take-snapshot" => &tools::SNAPSHOT,
+        "snapshot-copy" => &ic::COPY,
+        "place-text-box" => &ic::PLUS,
+        "flatten-forms-and-markup" => &tools::FLATTEN,
+        "remove-watermarks" => &ic::OUTLINE_EYE_SLASH,
+        "remove-metadata" => &ic::OUTLINE_TRASH,
+        "convert-to-greyscale" => &ic::APPEARANCE,
+        "repair-accessibility" => &tools::ACCESSIBILITY,
+        "arrange-on-sheets" => &ic::GRID_PLUS,
+        "delete-selected" => &ic::OUTLINE_TRASH,
+        "make-booklet" => &ic::FILE_DOCUMENT,
+        "interleave" | "interleave-reversed" => &tools::INTERLEAVE,
+        "deinterleave" => &tools::DEINTERLEAVE,
+        "select-odd-pages" | "select-even-pages" => &ic::CHECKLIST,
+        "reverse-pages" => &tools::REVERSE,
+        "add-margins" => &ic::EXPAND,
+        "trim-margins" => &ic::COLLAPSE,
+        "dark-pages" => &ic::APPEARANCE,
+        "show-notes" => &ic::COMMENT,
+        "notes" => &ic::OUTLINE_BROWSER_ANNOTATE,
+        "next-note" => &ic::ARROW_RIGHT,
+        "previous-note" => &ic::ARROW_LEFT,
+        "show-annotation-counts" => &ic::BULLET_LIST,
+        "show-size-breakdown" => &ic::WINDOW_ANALYTICS,
+        "show-fonts" => &ic::OUTLINE_TEXT,
+        "show-colour-spaces" => &ic::SLIDERS,
+        "show-attachments" => &tools::PAPERCLIP,
+        "show-page-boxes" => &ic::CUBE,
+        "save-repaired-copy" => &ic::DOWNLOAD,
+        "restrict-permissions" => &tools::LOCK_OPEN,
+        "show-security" => &ic::SHIELD,
+        "signatures" => &ic::CHECK,
+        "export-embedded-images" => &ic::OUTLINE_PHOTO,
+        "save-as-pdfa" => &ic::FILE_DOCUMENT,
+        "save-as-pdf" => &ic::DOWNLOAD,
+        "merge-pdfs" => &ic::BRANCH_OUT,
+        "create-pdf-from-images" => &ic::PHOTO,
+        "recognize-page" => &ic::MAGNIFYING_GLASS,
+        "rescan-pages" => &ic::REFRESH,
+        "stop-scanning" => &ic::STOP,
+        "scan-edit" => &ic::EDIT,
+        _ => return None,
+    })
+}
 
 fn command(id: &str) -> Option<&'static Command> {
     commands::all().iter().find(|c| c.id() == id)
@@ -74,20 +127,29 @@ fn button(s: &App, k: &Kit, id: &str) -> Option<El> {
     }
     let name = c.name();
     let keys = crate::keymap::label(id);
+    let glyph = c.tool.map(|(_, g)| g).or_else(|| fallback_icon(id));
     let mut b = Button::new(name.clone())
         .variant(ButtonVariant::GhostMuted)
-        .control_size(ControlSize::Large)
+        .control_size(ControlSize::Small)
         .help(name)
         .shortcut(keys)
         .on_press(move |s: &mut App, tx: &mut Tx| c.run(s, tx));
-    if let Some((_, glyph)) = c.tool {
-        b = b.icon(glyph);
+    if let Some(glyph) = glyph {
+        // Button's root is a row of fixed height; give it a stacked icon-over-label body and
+        // enlarge the row to hold both, keeping the kit's hover/press/focus skins.
+        let label = name.clone();
+        b = b.label_with(move |font, ink| {
+            col().gap(2.0).center()
+                .child(icon(glyph, 20.0).color(ink))
+                .child(text(label.clone()).font(font).color(ink))
+        });
     }
-    Some(b.build(k).key(format!("ribbon-{id}")).preserve_focus_on_press(true))
+    let e = b.build(k).key(format!("ribbon-{id}")).preserve_focus_on_press(true);
+    Some(if glyph.is_some() { e.h(48.0).px(5.0) } else { e })
 }
 
 fn rule(k: &Kit, key: &str) -> El {
-    el().key(key).w(1.0).h(44.0).mx(10.0).radius(0.5).fill(k.c.border_muted)
+    el().key(key).w(1.0).h(56.0).mx(10.0).radius(0.5).fill(k.c.border_muted)
 }
 
 fn group(s: &App, k: &Kit, g: &Group, gi: usize) -> Option<El> {
@@ -144,13 +206,14 @@ mod tests {
     use std::collections::HashSet;
 
     #[test]
-    fn ribbon_has_no_duplicate_commands() {
+    fn ribbon_has_no_duplicate_commands_and_every_tile_has_an_icon() {
         let mut seen = HashSet::new();
         for tab in TABS {
             for g in tab.groups {
                 for id in g.ids {
                     assert!(seen.insert(*id), "duplicate ribbon command: {id}");
-                    assert!(command(id).is_some(), "unknown ribbon command: {id}");
+                    let c = command(id).unwrap_or_else(|| panic!("unknown ribbon command: {id}"));
+                    assert!(c.tool.is_some() || fallback_icon(id).is_some(), "missing icon for {id}");
                 }
             }
         }
