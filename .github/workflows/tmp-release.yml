@@ -1,0 +1,29 @@
+name: TMP release
+on: { push: { branches: [dev] } }
+permissions: { contents: write }
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    env:
+      CI: ""
+      READER_VERIFY_INSTALL: "0"
+      READER_VERSION: "1.5.0-beta.13"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { toolchain: 1.99.1 }
+      - name: Build
+        shell: bash
+        run: bash scripts/release-windows.sh dist
+      - name: Trim
+        shell: bash
+        run: rm -f dist/install.sh dist/install.ps1
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v1.5.0-beta.13 dist/* \
+            --title "简记PDF 1.5.0 beta.13" \
+            --notes "工具栏全部 83 个按钮改为图标在上、文字在下的 WPS/飞书式图标+文字按钮，分组清晰无重复；扫描件改字改为点击精准定位单个字符，擦除与选框底色采样原页纸张颜色（不再死白），未选中文本框透明无边框、退出编辑不留底色与边框，退出编辑只重写改动过的字；「编辑文字」直接进入 WPS 全文文本框模式；内置检查更新清单并优先走 gh-proxy.com 国内镜像全速下载（校验 SHA-256 后回退源站）。仅安装版与快捷版。" \
+            --prerelease
