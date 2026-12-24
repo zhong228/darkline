@@ -439,9 +439,8 @@ pub fn page_edit_bar(s: &App, k: &Kit) -> Option<El> {
     let font_at = b.map(|b| b.font).unwrap_or(s.edit.scan_edit.font);
     let bold_at = b.map(|b| b.bold).unwrap_or(s.edit.scan_edit.bold);
     let colour_at = b.map(|b| b.colour).unwrap_or(s.edit.scan_edit.colour);
-    let mut size_text = TextEdit::default();
-    size_text.text = b.map(|b| format!("{:.0}", b.size)).unwrap_or_else(|| s.edit.scan_edit.size.text.clone());
-    let size_input = TextInput::new(&size_text).width(Some(52.0))
+    // Use the stable `size` editor: a fresh local TextEdit each frame would lose what was typed.
+    let size_input = TextInput::new(&s.edit.scan_edit.size).width(Some(52.0))
         .on_edit(|s: &mut App| {
             let v = s.edit.scan_edit.size.text.trim().parse::<f64>().unwrap_or(12.0).clamp(6.0, 72.0);
             apply_style_to_selected(s, |b| b.size = v);

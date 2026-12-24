@@ -358,31 +358,48 @@ fn fill_rasters(d: &mut EditDoc, page: usize, patches: &[(Ref, reader_core::Pixe
                 mask[y * w + x] = areas.iter().any(|a| cx >= a[0] && cx <= a[2] && cy >= a[1] && cy <= a[3]);
             }
         }
+        // Precompute each pixel's nearest clean row above and below in its column, so even a
+        // full-page raster patch stays linear in its pixel count.
+        let (mut above, mut below) = (vec![-1_i32; w * h], vec![h as i32; w * h]);
+        if inpaint {
+            for x in 0..w {
+                let mut last = -1_i32;
+                for y in 0..h {
+                    above[y * w + x] = last;
+                    if !mask[y * w + x] { last = y as i32; }
+                }
+                let mut next = h as i32;
+                for y in (0..h).rev() {
+                    below[y * w + x] = next;
+                    if !mask[y * w + x] { next = y as i32; }
+                }
+            }
+        }
         let mut rgb = Vec::with_capacity(w * h * 3);
         for y in 0..h {
             for x in 0..w {
-                let i = (y * w + x) * 4;
-                if !mask[y * w + x] {
+                let p = y * w + x;
+                let i = p * 4;
+                if !mask[p] {
                     rgb.extend_from_slice(&b.data[i..i + 3]);
                 } else if inpaint {
                     // Nearest clean row above and below in this column, blended by distance:
                     // keeps the horizontal paper texture and any vertical shading of the scan.
-                    let above = (0..y).rev().find(|&r| !mask[r * w + x]);
-                    let below = (y + 1..h).find(|&r| !mask[r * w + x]);
-                    let sample = |r: usize| -> [u8; 3] {
-                        let o = (r * w + x) * 4;
+                    let (a, c) = (above[p], below[p]);
+                    let sample = |r: i32| -> [u8; 3] {
+                        let o = (r as usize * w + x) * 4;
                         [b.data[o], b.data[o + 1], b.data[o + 2]]
                     };
-                    let colour = match (above, below) {
-                        (Some(a), Some(c)) => {
-                            let (da, dc) = ((y - a) as f64, (c - y) as f64);
+                    let colour = match (a >= 0, c < h as i32) {
+                        (true, true) => {
+                            let (da, dc) = ((y as i32 - a) as f64, (c - y as i32) as f64);
                             let (pa, pc) = (sample(a), sample(c));
                             let t = da / (da + dc);
                             [0, 1, 2].map(|k| ((pa[k] as f64 * (1.0 - t) + pc[k] as f64 * t).round() as u8))
                         }
-                        (Some(a), None) => sample(a),
-                        (None, Some(c)) => sample(c),
-                        (None, None) => [255, 255, 255],
+                        (true, false) => sample(a),
+                        (false, true) => sample(c),
+                        (false, false) => [255, 255, 255],
                     };
                     rgb.extend_from_slice(&colour);
                 } else {
