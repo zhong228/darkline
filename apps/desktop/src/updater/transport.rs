@@ -54,6 +54,13 @@ fn https(user_agent: &str, max_time: Duration) -> Command {
     c
 }
 
+/// Domestic mirror for public GitHub release/manifest URLs. It is only derived from URLs the
+/// protocol already resolved on the manifest's host, and every downloaded byte is checked against
+/// the manifest's size and SHA-256 before use.
+fn mirror(url: &str) -> Option<String> {
+    url.starts_with("https://github.com/").then(|| format!("https://gh-proxy.com/{url}"))
+}
+
 /// curl's own words for a failure ("Could not resolve host: github.com/zhong228"), without its name.
 fn failure(stderr: &[u8], status: std::process::ExitStatus) -> String {
     let text = String::from_utf8_lossy(stderr);
@@ -86,32 +93,41 @@ impl ManifestCache {
         let body = scratch.join("manifest.body");
         let _ = fs::remove_file(&headers);
         let _ = fs::remove_file(&body);
-        let mut c = https(user_agent, max_time);
-        c.arg("--max-filesize").arg(MAX_MANIFEST_BYTES.to_string()).arg("--dump-header").arg(&headers).arg("--output").arg(&body).args(["--write-out", "%{http_code}"]);
-        if let (Some(etag), Some(_)) = (&self.etag, &self.body) {
-            c.arg("--header").arg(format!("If-None-Match: {etag}"));
-        }
-        let out = c.arg(url).output().map_err(|e| format!("can't run curl: {e}"))?;
-        let status = String::from_utf8_lossy(&out.stdout).trim().to_owned();
-        let result = match status.as_str() {
-            _ if !out.status.success() => Err(failure(&out.stderr, out.status)),
-            "304" => self.body.clone().ok_or_else(|| "the update service sent 304 for nothing cached".to_owned()),
-            "200" => {
-                let mut text = String::new();
-                let read = fs::File::open(&body).and_then(|f| f.take(MAX_MANIFEST_BYTES + 1).read_to_string(&mut text));
-                match read {
-                    Err(_) => Err("the update manifest is not UTF-8".to_owned()),
-                    Ok(_) if text.len() as u64 > MAX_MANIFEST_BYTES => Err("the update manifest is too large".to_owned()),
-                    Ok(_) => {
-                        self.etag = fs::read_to_string(&headers).ok().and_then(|h| etag(&h));
-                        self.body = Some(text.clone());
-                        Ok(text)
+        let mut candidates = Vec::with_capacity(2);
+        if let Some(m) = mirror(url) { candidates.push(m); }
+        candidates.push(url.to_owned());
+        let mut result = Err(NOT_FOUND.into());
+        for candidate in &candidates {
+            let _ = fs::remove_file(&headers);
+            let _ = fs::remove_file(&body);
+            let mut c = https(user_agent, max_time);
+            c.arg("--max-filesize").arg(MAX_MANIFEST_BYTES.to_string()).arg("--dump-header").arg(&headers).arg("--output").arg(&body).args(["--write-out", "%{http_code}"]);
+            if let (Some(etag), Some(_)) = (&self.etag, &self.body) {
+                c.arg("--header").arg(format!("If-None-Match: {etag}"));
+            }
+            let out = c.arg(candidate).output().map_err(|e| format!("can't run curl: {e}"))?;
+            let status = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+            result = match status.as_str() {
+                _ if !out.status.success() => Err(failure(&out.stderr, out.status)),
+                "304" => self.body.clone().ok_or_else(|| "the update service sent 304 for nothing cached".to_owned()),
+                "200" => {
+                    let mut text = String::new();
+                    let read = fs::File::open(&body).and_then(|f| f.take(MAX_MANIFEST_BYTES + 1).read_to_string(&mut text));
+                    match read {
+                        Err(_) => Err("the update manifest is not UTF-8".to_owned()),
+                        Ok(_) if text.len() as u64 > MAX_MANIFEST_BYTES => Err("the update manifest is too large".to_owned()),
+                        Ok(_) => {
+                            self.etag = fs::read_to_string(&headers).ok().and_then(|h| etag(&h));
+                            self.body = Some(text.clone());
+                            Ok(text)
+                        }
                     }
                 }
-            }
-            "404" => Err(NOT_FOUND.into()),
-            status => Err(format!("the update manifest request failed with HTTP {status}")),
-        };
+                "404" => Err(NOT_FOUND.into()),
+                status => Err(format!("the update manifest request failed with HTTP {status}")),
+            };
+            if result.is_ok() || result.as_deref() == Err(NOT_FOUND) { break; }
+        }
         let _ = fs::remove_file(&headers);
         let _ = fs::remove_file(&body);
         result
@@ -143,38 +159,47 @@ pub fn download(url: &str, user_agent: &str, target: &Target, directory: &Path, 
     }
     let size = |p: &Path| fs::metadata(p).map_or(0, |m| m.len());
     if size(&partial) < target.size {
-        // A day at most: a slow connection still finishes, and a stalled one is cut by
-        // --speed-limit (under 1 KB/s for a minute).
-        let mut child = https(user_agent, Duration::from_secs(24 * 60 * 60))
-            .args(["--fail", "--continue-at", "-", "--speed-limit", "1024", "--speed-time", "60"])
-            .arg("--max-filesize")
-            .arg(target.size.to_string())
-            .arg("--output")
-            .arg(&partial)
-            .arg(url)
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| format!("can't run curl: {e}"))?;
-        let status = loop {
-            progress(size(&partial));
-            if canceled.load(Ordering::Acquire) {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err("the download was stopped".into());
-            }
-            match child.try_wait() {
-                Ok(Some(status)) => break status,
-                Ok(None) => std::thread::sleep(TICK),
-                Err(e) => return Err(e.to_string()),
-            }
-        };
-        if !status.success() {
+        // Try the domestic mirror first for full speed; fall back to the origin if the mirror
+        // is slower than 64 KB/s for 15 s or fails. A partial file is resumed across both, and
+        // the final SHA-256 check guarantees identical bytes.
+        let mut candidates: Vec<(&str, &str)> = Vec::with_capacity(2);
+        if let Some(m) = mirror(url) { candidates.push((m.as_str(), "65536")); }
+        candidates.push((url, "1024"));
+        let mut last_err = String::new();
+        for (at, speed_limit) in candidates {
+            let mut child = https(user_agent, Duration::from_secs(24 * 60 * 60))
+                .args(["--fail", "--continue-at", "-", "--speed-limit", speed_limit, "--speed-time", "15"])
+                .arg("--max-filesize")
+                .arg(target.size.to_string())
+                .arg("--output")
+                .arg(&partial)
+                .arg(at)
+                .stdout(Stdio::null())
+                .stderr(Stdio::piped())
+                .spawn()
+                .map_err(|e| format!("can't run curl: {e}"))?;
+            let status = loop {
+                progress(size(&partial));
+                if canceled.load(Ordering::Acquire) {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err("the download was stopped".into());
+                }
+                match child.try_wait() {
+                    Ok(Some(status)) => break status,
+                    Ok(None) => std::thread::sleep(TICK),
+                    Err(e) => return Err(e.to_string()),
+                }
+            };
+            if status.success() { last_err.clear(); break; }
             let mut stderr = Vec::new();
             if let Some(mut e) = child.stderr.take() {
                 let _ = e.read_to_end(&mut stderr);
             }
-            return Err(format!("the update download failed: {}", failure(&stderr, status)));
+            last_err = failure(&stderr, status);
+        }
+        if !last_err.is_empty() {
+            return Err(format!("the update download failed: {last_err}"));
         }
     }
     progress(size(&partial));
