@@ -1742,7 +1742,7 @@ mobile-note-replies = { $count ->
 }
 mobile-note-marker = 备注：{ $text }
 mobile-comment-marker = 对“{ $quote }”的评论：{ $text }
-stamps = 图章
+stamps = 盖章…
 stamps-help = 在页面上加盖图章
 stamps-library = 图章
 stamps-standard = 标准
