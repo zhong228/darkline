@@ -7,12 +7,12 @@ on:
 jobs:
   build-test:
     runs-on: windows-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
-      - uses: Swatinem/rust-cache@v2
       - name: Unit tests
         run: cargo test --locked -p reader-desktop -p reader-cli
       - name: Build portable desktop
