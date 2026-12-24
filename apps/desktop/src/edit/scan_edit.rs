@@ -402,7 +402,7 @@ pub fn commit_page_edit(s: &mut App) {
         let font = chosen_font(b.font, b.bold);
         let color = COLOURS.get(b.colour).map(|c| c.1).unwrap_or([0.0, 0.0, 0.0]);
         let item = edit::fonts::TextBox {
-            text: b.text.clone(), rect: b.rect, font, size: b.size, line_height: 1.0,
+            text: b.text.clone(), rect: b.rect, font: font.clone(), size: b.size, line_height: 1.0,
             color, opacity: 1.0, align: edit::Align::Left, rotate_deg: 0.0,
             under: false, ocg: None, invisible: false, letter_spacing: 0.0,
         };
