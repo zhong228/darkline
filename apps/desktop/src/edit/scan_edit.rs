@@ -331,7 +331,7 @@ fn sample_paper(s: &App, page: usize, rect: [f64; 4]) -> [f64; 3] {
                 let o = (iy as usize * w as usize + ix as usize) * 4;
                 if o + 3 >= rgba.len() { return; }
                 let (r, g, b) = (rgba[o], rgba[o + 1], rgba[o + 2]);
-                if r as u32 + g as u32 + b as u32 < 450 { return; }
+                if (r as u32) + (g as u32) + (b as u32) < 450 { return; }
                 sum[0] += r as f64; sum[1] += g as f64; sum[2] += b as f64;
                 n += 1;
             };
