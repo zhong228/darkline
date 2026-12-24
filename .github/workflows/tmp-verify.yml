@@ -14,7 +14,7 @@ jobs:
         with:
           targets: x86_64-pc-windows-msvc
       - name: Unit tests
-        run: cargo test --locked -p reader-desktop -p reader-cli
+        run: cargo test --locked -p reader-desktop -p reader-cli -- --test-threads=1
       - name: Build portable desktop
         env:
           READER_DXC: C:\Program Files (x86)\Windows Kits\10\Redist\D3D\x64\dxcompiler.dll
