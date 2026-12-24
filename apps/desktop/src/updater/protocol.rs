@@ -466,7 +466,7 @@ pub fn resolve_url(manifest_url: &str, reference: &str) -> Option<String> {
     let host = rest.split_once('/').map_or(rest, |(host, _)| host);
     // Manifests live on raw.githubusercontent.com, while release assets are on github.com;
     // both are GitHub's own hosts and the owner check below keeps them on this account.
-    let target_host = host.strip_prefix("raw.").unwrap_or(host);
+    let target_host = if host == "raw.githubusercontent.com" { "github.com" } else { host };
     if reference.contains("://") {
         let path = reference.strip_prefix(&format!("https://{target_host}/"))?;
         // A full URL on this host must stay on the manifest's owner and name a normal path.

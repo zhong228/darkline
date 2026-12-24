@@ -92,6 +92,9 @@ pub struct PageEdit {
     pub tab: u64,
     pub boxes: Vec<EditBox>,
     pub selected: usize,
+    /// False until the person actually clicks a character: entering edit mode never covers or
+    /// alters the document (in particular the title), only shows a hairline on hover.
+    pub active: bool,
     /// Original boxes of lines deleted during this session, erased on commit.
     pub deleted: Vec<[f64; 4]>,
     pub grab: Option<Grab>,
@@ -121,6 +124,9 @@ pub struct State {
     pub text: TextEdit,
     /// Font size in points.
     pub size: TextEdit,
+    /// Stable editor for the selected text box in WPS page-edit mode (mounted once in the
+    /// contextual bar, so clicking a box never recreates or steals the focused editor).
+    pub page_text: TextEdit,
     /// Selected font index into FONTS.
     pub font: usize,
     /// Bold toggle.
@@ -276,13 +282,13 @@ pub fn enter_page_edit(s: &mut App) {
         s.edit.error = Some("这一页没有识别到文字，请先点「识别本页文字」".into());
         return;
     }
-    let first = boxes[0].clone();
     let st = &mut s.edit.scan_edit;
     st.picked = None;
     st.grab = None;
-    st.mode = Some(PageEdit { page, tab: tab_id, boxes, selected: 0, deleted: Vec::new(),
-        grab: None, adding: false, hover_handle: None, hover_box: None, note: None });
-    sync_style_from(st, &first);
+    st.page_text = TextEdit::default();
+    st.mode = Some(PageEdit { page, tab: tab_id, boxes, selected: 0, active: false,
+        deleted: Vec::new(), grab: None, adding: false,
+        hover_handle: None, hover_box: None, note: None });
 }
 
 /// Leave page edit mode without applying anything.
@@ -303,6 +309,7 @@ fn selected_box(m: &PageEdit) -> Option<&EditBox> {
 
 fn apply_style_to_selected(s: &mut App, f: impl FnOnce(&mut EditBox)) {
     if let Some(m) = s.edit.scan_edit.mode.as_mut()
+        && m.active
         && let Some(b) = m.boxes.get_mut(m.selected)
     {
         f(b);
@@ -361,6 +368,13 @@ fn box_size_from_edit(s: &App) -> f64 {
 /// appearance, so a one-word fix never re-types the whole page.
 pub fn commit_page_edit(s: &mut App) {
     sync_tab(s);
+    let text = s.edit.scan_edit.page_text.text.clone();
+    if let Some(m) = s.edit.scan_edit.mode.as_mut()
+        && m.active
+        && let Some(b) = m.boxes.get_mut(m.selected)
+    {
+        if b.text != text { b.text = text; b.changed = true; }
+    }
     let Some(mut m) = s.edit.scan_edit.mode.take() else { return };
     for b in &mut m.boxes {
         if let Some(te) = b.editing.as_ref() { b.text = te.text.clone(); }
@@ -392,7 +406,18 @@ pub fn commit_page_edit(s: &mut App) {
             color, opacity: 1.0, align: edit::Align::Left, rotate_deg: 0.0,
             under: false, ocg: None, invisible: false, letter_spacing: 0.0,
         };
-        if super::apply(s, Op::AddText { page: m.page, item }).is_none() { return; }
+        // A chosen font may be missing on this machine: fall back to a common family so the
+        // erased word is never left blank.
+        let mut done = false;
+        for f in [font.clone(), edit::FontSpec::System("SimSun".into()),
+                  edit::FontSpec::System("Microsoft YaHei".into()), edit::FontSpec::System("Arial".into())] {
+            let box_item = edit::fonts::TextBox { font: f, ..item.clone() };
+            if super::apply(s, Op::AddText { page: m.page, item: box_item }).is_some() {
+                done = true;
+                break;
+            }
+        }
+        if !done { continue; }
         add_entry(s, EditEntry { id: u64::MAX, page: m.page, rect: b.rect, text: b.text.clone(),
             font: b.font, size: b.size, bold: b.bold, colour: b.colour });
     }
@@ -454,9 +479,25 @@ pub fn page_edit_bar(s: &App, k: &Kit) -> Option<El> {
             .on_press(cancel_page_edit).build(k).key("page-edit-cancel"))
         .child(Button::new("退出编辑").variant(ButtonVariant::Submit).control_size(ControlSize::Small)
             .on_press(|s: &mut App, _tx: &mut Tx| commit_page_edit(s)).build(k).key("page-edit-done"));
+    let text_input = TextInput::new(&s.edit.scan_edit.page_text)
+        .width(Some(180.0))
+        .on_edit(|s: &mut App| &mut s.edit.scan_edit.page_text)
+        .on_change(|s: &mut App, _tx: &mut Tx| {
+            let text = s.edit.scan_edit.page_text.text.clone();
+            if let Some(m) = s.edit.scan_edit.mode.as_mut()
+                && m.active
+                && let Some(b) = m.boxes.get_mut(m.selected)
+            {
+                b.text = text;
+                b.changed = true;
+            }
+        })
+        .build(k).key("page-edit-text-input");
     let bar = row().key("page-edit-bar").w_full().gap(10.0).center_y().px(14.0).py(6.0).flex_wrap()
         .child(text("文本编辑").font(k.ty.body_medium).color(k.c.text_strong))
         .child(el().key("page-edit-rule").w(1.0).h(26.0).fill(k.c.border_muted))
+        .child(text("修改内容").font(k.ty.small).color(k.c.text_muted))
+        .child(text_input)
         .child(text("字体").font(k.ty.small).color(k.c.text_muted))
         .child(fonts)
         .child(text("字号").font(k.ty.small).color(k.c.text_muted))
@@ -474,7 +515,7 @@ pub fn page_edit_bar(s: &App, k: &Kit) -> Option<El> {
         .child(actions);
     Some(col().key("page-edit-shell").w_full().min_h(crate::ribbon::RIBBON_H)
         .child(row().w_full().px(14.0).py(2.0)
-            .child(text("点击任意文本框直接修改，拖动边框移动或缩放，完成后点「退出编辑」")
+            .child(text("点击页面上任意文字，在上方「修改内容」输入新文字；可调整字体字号、拖动选框；完成后点「退出编辑」")
                 .font(k.ty.small).color(k.c.text_muted)))
         .child(bar)
         .child(el().key("page-edit-foot").w_full().h(1.0).fill(k.c.border_muted)))
@@ -580,54 +621,59 @@ pub fn on_drag(s: &mut App, page: usize, pt: [f64; 2], d: &Drag) -> bool {
         let (add_font, add_size, add_bold, add_colour) = m.boxes.get(sel)
             .map(|b| (b.font, b.size, b.bold, b.colour))
             .unwrap_or((cur_font, cur_size, cur_bold, cur_colour));
+        let was_active = m.active;
         let res = match d.phase {
             Phase::Down => {
                 if m.adding {
                     m.adding = false;
+                    m.active = true;
                     let rect = [pt[0], pt[1], (pt[0] + 80.0).min(room[2]), (pt[1] + 20.0).min(room[3])];
-                    let mut te = TextEdit::default();
-                    te.focused = true;
                     m.boxes.push(EditBox { rect, origin: rect, text: String::new(), original: String::new(),
                         font: add_font, size: add_size, bold: add_bold, colour: add_colour,
-                        editing: Some(te), changed: true, paper: sample_paper(s, page, rect) });
+                        editing: None, changed: true, paper: sample_paper(s, page, rect) });
                     m.selected = m.boxes.len() - 1;
+                    s.edit.scan_edit.page_text = TextEdit::default();
+                    s.edit.scan_edit.page_text.focused = true;
                     true
                 } else if m.boxes.is_empty() {
                     false
-                } else {
-                    for b in &mut m.boxes {
-                        if let Some(te) = b.editing.as_ref() { b.text = te.text.clone(); }
+                } else if was_active && let Some(h) = handle_at(&m.boxes[m.selected].rect, pt, z) {
+                    let start = m.boxes[m.selected].rect;
+                    m.grab = Some(Grab { page, from: pt, start, rect: start, handle: Some(h), room, going: false });
+                    true
+                } else if let Some(i) = m.boxes.iter().position(|b| inside(&b.rect, pt, z)) {
+                    m.active = true;
+                    m.selected = i;
+                    // Narrow an unedited line box to the single clicked character.
+                    if !m.boxes[i].changed
+                        && let Some((rect, ch)) = char_hit.as_ref()
+                        && rect[0] >= m.boxes[i].rect[0] - 2.0
+                        && rect[2] <= m.boxes[i].rect[2] + 2.0
+                        && rect[1] >= m.boxes[i].rect[1] - 2.0
+                        && rect[3] <= m.boxes[i].rect[3] + 2.0
+                    {
+                        m.boxes[i].rect = *rect;
+                        m.boxes[i].origin = *rect;
+                        m.boxes[i].text = ch.clone();
+                        m.boxes[i].original = ch.clone();
                     }
-                    if let Some(h) = handle_at(&m.boxes[m.selected].rect, pt, z) {
-                        let start = m.boxes[m.selected].rect;
-                        m.grab = Some(Grab { page, from: pt, start, rect: start, handle: Some(h), room, going: false });
-                        true
-                    } else if let Some(i) = m.boxes.iter().position(|b| inside(&b.rect, pt, z)) {
-                        m.selected = i;
-                        // Narrow an unedited line box to the single clicked character.
-                        if !m.boxes[i].changed
-                            && let Some((rect, ch)) = char_hit.as_ref()
-                            && rect[0] >= m.boxes[i].rect[0] - 2.0
-                            && rect[2] <= m.boxes[i].rect[2] + 2.0
-                            && rect[1] >= m.boxes[i].rect[1] - 2.0
-                            && rect[3] <= m.boxes[i].rect[3] + 2.0
-                        {
-                            m.boxes[i].rect = *rect;
-                            m.boxes[i].origin = *rect;
-                            m.boxes[i].text = ch.clone();
-                            m.boxes[i].original = ch.clone();
-                        }
-                        m.boxes[i].paper = sample_paper(s, page, m.boxes[i].rect);
-                        let mut te = TextEdit::new(m.boxes[i].text.clone());
-                        te.focused = true;
-                        m.boxes[i].editing = Some(te);
+                    m.boxes[i].paper = sample_paper(s, page, m.boxes[i].rect);
+                    sync_style_from(&mut s.edit.scan_edit, &m.boxes[i]);
+                    let mut te = TextEdit::new(m.boxes[i].text.clone());
+                    te.set_selection(te.text.len(), te.text.len());
+                    te.focused = true;
+                    s.edit.scan_edit.page_text = te;
+                    // Only an already selected box arms a move drag on press; a fresh selection
+                    // click never moves anything and goes straight to the typing field.
+                    if was_active && i == sel {
                         let start = m.boxes[i].rect;
                         m.grab = Some(Grab { page, from: pt, start, rect: start, handle: None, room, going: false });
-                        true
-                    } else {
-                        for b in &mut m.boxes { b.editing = None; }
-                        false
                     }
+                    true
+                } else {
+                    m.active = false;
+                    s.edit.scan_edit.page_text.focused = false;
+                    false
                 }
             }
             Phase::Move => {
@@ -759,43 +805,28 @@ pub fn cursor(s: &App) -> Option<Cursor> {
 pub fn overlay(s: &App, i: usize, z: f32, k: &Kit, mut e: El) -> El {
     let paper = crate::chrome::kit(false);
     if let Some(m) = s.edit.scan_edit.mode.as_ref().filter(|m| m.page == i) {
-        // Only the selected box shows a background and border; every other line stays transparent
-        // until hovered so the scan is never covered in white blocks and frames.
-        for (n, b) in m.boxes.iter().enumerate() {
-            let selected = n == m.selected;
-            let hovered = !selected && m.hover_box == Some(n);
-            if !selected && !hovered { continue; }
+        // Entering edit mode draws nothing over the scan: the original page (including its title)
+        // stays untouched until the person clicks a character. Even then only a thin frame and
+        // 8 handles are drawn, with a transparent body so the scanned glyphs remain visible.
+        if !m.active {
+            if let Some(h) = m.hover_box
+                && let Some(b) = m.boxes.get(h)
+            {
+                let [x0, y0, x1, y1] = b.rect.map(|v| v as f32 * z);
+                e = e.child(el().key("page-edit-hover")
+                    .absolute(x0, y0).size((x1 - x0).max(12.0), (y1 - y0).max(12.0))
+                    .border(1.0, Color { a: 0.45, ..k.c.border_focus }));
+            }
+            return e;
+        }
+        if let Some(b) = m.boxes.get(m.selected) {
             let [x0, y0, x1, y1] = b.rect.map(|v| v as f32 * z);
             let w = (x1 - x0).max(12.0);
             let h = (y1 - y0).max(12.0);
-            let mut box_el = el().key(format!("page-edit-box-{n}"))
+            e = e.child(el().key("scan-edit-trigger")
                 .absolute(x0, y0).size(w, h)
-                .cursor(Cursor::Move);
-            if selected {
-                let c = b.paper;
-                box_el = box_el
-                    .fill(Color { r: c[0] as f32, g: c[1] as f32, b: c[2] as f32, a: 1.0 })
-                    .border(1.5, k.c.border_focus)
-                    .key("scan-edit-trigger");
-                if let Some(te) = b.editing.as_ref() {
-                    let input = TextInput::new(te).width(Some((w - 4.0).max(24.0)))
-                        .on_edit(move |s: &mut App| {
-                            let b = &mut s.edit.scan_edit.mode.as_mut().unwrap().boxes[n];
-                            b.changed = true;
-                            b.editing.as_mut().unwrap()
-                        })
-                        .build(k).key(format!("page-edit-input-{n}"));
-                    box_el = box_el.child(input);
-                } else {
-                    box_el = box_el.child(text(b.text.clone()).font(k.ty.small).color(k.c.text_strong));
-                }
-            } else {
-                box_el = box_el.border(1.0, Color { a: 0.45, ..k.c.border_focus });
-            }
-            e = e.child(box_el);
-        }
-        if let Some(b) = m.boxes.get(m.selected) {
-            let pts = handle_points(&b.rect.map(|v| v as f64 * z as f64));
+                .border(1.5, k.c.border_focus).cursor(Cursor::Move));
+            let pts = handle_points(&[x0 as f64, y0 as f64, x1 as f64, y1 as f64]);
             for (n, c) in pts.iter().enumerate() {
                 let cur = match n {
                     0 | 3 => Cursor::ResizeNwse,
@@ -1131,9 +1162,9 @@ mod tests {
                 EditBox { rect: [10.0, 50.0, 80.0, 70.0], origin: [10.0, 50.0, 80.0, 70.0],
                     text: "第二条".into(), original: "第二条".into(), font: 0, size: 14.0,
                     bold: false, colour: 0, editing: None, changed: false, paper: [1.0; 3] },
-            ], selected: 0, deleted: Vec::new(), grab: None, adding: false, hover_handle: None, hover_box: None, note: None });
+            ], selected: 0, active: true, deleted: Vec::new(), grab: None, adding: false, hover_handle: None, hover_box: None, note: None });
         let e = overlay(&app, 0, 1.0, &k, el());
-        assert_eq!(e.children.len(), 1 + 8, "only the selected box plus its 8 handles are drawn");
+        assert_eq!(e.children.len(), 1 + 8, "only the selected frame plus its 8 handles are drawn");
         assert!(page_edit_bar(&app, &k).is_some(), "contextual edit bar replaces the ribbon");
         let mut layer = Vec::new();
         floating(&app, &k, &mut layer);
@@ -1147,6 +1178,25 @@ mod tests {
         assert_eq!(m.boxes[1].text, "第二条", "editing one box leaves others untouched");
         assert!(!m.boxes[1].changed, "untouched box keeps its original pixels on commit");
         assert_eq!(sample_paper(&app, 0, [10.0, 20.0, 80.0, 40.0]), [1.0; 3], "headless defaults to white");
+    }
+
+    #[test]
+    fn entering_page_edit_never_covers_or_changes_the_document() {
+        let mut app = crate::app::init_headless();
+        let k = crate::chrome::kit(false);
+        app.edit.scan_edit.tab = Some(0);
+        app.edit.scan_edit.mode = Some(PageEdit { page: 0, tab: 0,
+            boxes: vec![EditBox { rect: [10.0, 20.0, 80.0, 40.0], origin: [10.0, 20.0, 80.0, 40.0],
+                text: "劳动合同".into(), original: "劳动合同".into(), font: 0, size: 14.0,
+                bold: false, colour: 0, editing: None, changed: false, paper: [1.0; 3] }],
+            selected: 0, active: false, deleted: Vec::new(), grab: None, adding: false,
+            hover_handle: None, hover_box: None, note: None });
+        // No box, fill, text or handle is drawn until the person clicks a character.
+        assert_eq!(overlay(&app, 0, 1.0, &k, el()).children.len(), 0);
+        assert!(page_edit_bar(&app, &k).is_some());
+        apply_style_to_selected(&mut app, |b| b.changed = true);
+        assert!(!app.edit.scan_edit.mode.as_ref().unwrap().boxes[0].changed,
+            "style buttons before selection must not mark the title as changed");
     }
 
     #[test]
