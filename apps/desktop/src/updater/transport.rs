@@ -126,7 +126,7 @@ impl ManifestCache {
                 "404" => Err(NOT_FOUND.into()),
                 status => Err(format!("the update manifest request failed with HTTP {status}")),
             };
-            if result.is_ok() || result.as_deref() == Err(NOT_FOUND) { break; }
+            if result.is_ok() || matches!(result.as_deref(), Err(e) if e.as_str() == NOT_FOUND) { break; }
         }
         let _ = fs::remove_file(&headers);
         let _ = fs::remove_file(&body);
@@ -162,8 +162,9 @@ pub fn download(url: &str, user_agent: &str, target: &Target, directory: &Path, 
         // Try the domestic mirror first for full speed; fall back to the origin if the mirror
         // is slower than 64 KB/s for 15 s or fails. A partial file is resumed across both, and
         // the final SHA-256 check guarantees identical bytes.
+        let mirror_url = mirror(url);
         let mut candidates: Vec<(&str, &str)> = Vec::with_capacity(2);
-        if let Some(m) = mirror(url) { candidates.push((m.as_str(), "65536")); }
+        if let Some(m) = mirror_url.as_ref() { candidates.push((m.as_str(), "65536")); }
         candidates.push((url, "1024"));
         let mut last_err = String::new();
         for (at, speed_limit) in candidates {

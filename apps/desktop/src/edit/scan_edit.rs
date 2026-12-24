@@ -335,11 +335,15 @@ fn sample_paper(s: &App, page: usize, rect: [f64; 4]) -> [f64; 3] {
                 sum[0] += r as f64; sum[1] += g as f64; sum[2] += b as f64;
                 n += 1;
             };
-            for x in (x0..=x1).step_by(2.0) {
+            let mut x = x0;
+            while x <= x1 {
                 for dy in [3.0, 6.0] { sample(x, y0 - dy); sample(x, y1 + dy); }
+                x += 2.0;
             }
-            for y in (y0..=y1).step_by(2.0) {
+            let mut y = y0;
+            while y <= y1 {
                 for dx in [3.0, 6.0] { sample(x0 - dx, y); sample(x1 + dx, y); }
+                y += 2.0;
             }
         });
         break;

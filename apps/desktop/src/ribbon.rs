@@ -131,7 +131,7 @@ fn button(s: &App, k: &Kit, id: &str) -> Option<El> {
     let mut b = Button::new(name.clone())
         .variant(ButtonVariant::GhostMuted)
         .control_size(ControlSize::Small)
-        .help(name)
+        .help(name.clone())
         .shortcut(keys)
         .on_press(move |s: &mut App, tx: &mut Tx| c.run(s, tx));
     if let Some(glyph) = glyph {
