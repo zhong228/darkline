@@ -258,7 +258,7 @@ pub fn arrow_button(k: &Kit, key: &str, name: &str, open: bool, joined: bool, f:
 
 /// Highlight's and Draw's ▾ menus: the mark or the drawing tool, and the colour; with Rectangle
 /// or Ellipse, its fill too. Picking one turns the tool on with it.
-fn options(s: &App, k: &Kit, id: &'static str, joined: bool) -> Menu {
+pub(crate) fn options(s: &App, k: &Kit, id: &'static str, joined: bool) -> Menu {
     let key = format!("{id}-options");
     let open = s.custom.menu == Some(id);
     let name = crate::commands::tool(id).map_or("", label);
