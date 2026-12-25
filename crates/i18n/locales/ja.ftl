@@ -3131,3 +3131,18 @@ sig-diff-locked = 変更されたロック済みフィールド
 sig-diff-content = ページ内容
 sig-diff-evidence = 検証データ
 sig-diff-other = その他の変更
+
+setup-location = Install location
+setup-browse = Browse
+scan-edit-title = Replace text on a scan
+scan-edit-about = Recognise the page, cover the old words in the image, and write the replacement in the same place. Save the file as usual to keep the change.
+scan-edit-find = Find
+scan-edit-replace = Replace with
+scan-edit-apply = Replace
+scan-edit-empty-find = Enter the text to find.
+scan-edit-not-applied = Could not replace the text.
+scan-edit-not-applied-because = Could not replace: { $error }
+scan-edit-not-found = “{ $text }” was not recognised on this page.
+scan-edit-done = Replaced { $count ->
+scan-edit-font = Font family (e.g. SimSun, Microsoft YaHei)
+scan-edit-size = Size (pt, blank = match original)

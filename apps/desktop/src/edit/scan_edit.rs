@@ -37,8 +37,6 @@ const POPOVER_W: f32 = 360.0;
 const FLOAT_W: f32 = POPOVER_W - 24.0;
 /// Size of the 8 selection handles in screen points.
 const HANDLE: f32 = 8.0;
-/// Pointer travel (screen points) before a press becomes a drag.
-const DRAG: f64 = 4.0;
 /// Smallest box the person can resize to, in page points.
 const MIN_BOX: f64 = 12.0;
 
@@ -97,7 +95,7 @@ pub struct PageEdit {
     pub active: bool,
     /// Original boxes of lines deleted during this session, erased on commit.
     pub deleted: Vec<[f64; 4]>,
-    pub grab: Option<Grab>,
+    grab: Option<Grab>,
     /// Next press on the page creates a new text box.
     pub adding: bool,
     pub hover_handle: Option<usize>,
@@ -106,7 +104,6 @@ pub struct PageEdit {
 }
 
 struct Grab {
-    page: usize,
     from: [f64; 2],
     start: [f64; 4],
     rect: [f64; 4],
@@ -578,7 +575,7 @@ fn page_room(s: &App, page: usize) -> [f64; 4] {
 fn arm(s: &mut App, page: usize, pt: [f64; 2], handle: Option<usize>) {
     let Some(p) = s.edit.scan_edit.picked.clone().filter(|p| p.page == page) else { return };
     let room = page_room(s, page);
-    s.edit.scan_edit.grab = Some(Grab { page, from: pt, start: p.rect, rect: p.rect, handle, room, going: false });
+    s.edit.scan_edit.grab = Some(Grab { from: pt, start: p.rect, rect: p.rect, handle, room, going: false });
 }
 
 /// Arm a move drag right after a word was picked on the same press.
@@ -637,7 +634,7 @@ pub fn on_drag(s: &mut App, page: usize, pt: [f64; 2], d: &Drag) -> bool {
                     false
                 } else if was_active && let Some(h) = handle_at(&m.boxes[m.selected].rect, pt, z) {
                     let start = m.boxes[m.selected].rect;
-                    m.grab = Some(Grab { page, from: pt, start, rect: start, handle: Some(h), room, going: false });
+                    m.grab = Some(Grab { from: pt, start, rect: start, handle: Some(h), room, going: false });
                     true
                 } else if let Some(i) = m.boxes.iter().position(|b| inside(&b.rect, pt, z)) {
                     m.active = true;
@@ -666,7 +663,7 @@ pub fn on_drag(s: &mut App, page: usize, pt: [f64; 2], d: &Drag) -> bool {
                     // click never moves anything and goes straight to the typing field.
                     if was_active && i == sel {
                         let start = m.boxes[i].rect;
-                        m.grab = Some(Grab { page, from: pt, start, rect: start, handle: None, room, going: false });
+                        m.grab = Some(Grab { from: pt, start, rect: start, handle: None, room, going: false });
                     }
                     true
                 } else {

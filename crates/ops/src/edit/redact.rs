@@ -395,7 +395,7 @@ fn fill_rasters(d: &mut EditDoc, page: usize, patches: &[(Ref, reader_core::Pixe
                             let (da, dc) = ((y as i32 - a) as f64, (c - y as i32) as f64);
                             let (pa, pc) = (sample(a), sample(c));
                             let t = da / (da + dc);
-                            [0, 1, 2].map(|k| ((pa[k] as f64 * (1.0 - t) + pc[k] as f64 * t).round() as u8))
+                            [0, 1, 2].map(|k| (pa[k] as f64 * (1.0 - t) + pc[k] as f64 * t).round() as u8)
                         }
                         (true, false) => sample(a),
                         (false, true) => sample(c),

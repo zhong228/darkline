@@ -8,20 +8,16 @@ use crate::app::App;
 use crate::brand;
 use reader_i18n::t;
 use crate::chrome::TITLE;
-use rune::{Color, Cursor, El, Icon, SurfaceFit, Tx, col, el, icon, row, text};
+use rune::{Color, Cursor, El, SurfaceFit, Tx, col, el, icon, row, text};
 use rune_kit::shell::SidebarRow;
 use rune_kit::{Button, ButtonVariant, Kit};
 use rune_theme_opencode::icons as ic;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 
 /// The sample both phone apps offer (scripts/mobile-sample.sh): 1.6 KB, so the browser carries it too.
 const SAMPLE: &[u8] = include_bytes!("../../sample/Sample.pdf");
 /// Its file name, wherever it's kept.
 const SAMPLE_NAME: &str = "Sample.pdf";
-/// The app icon's stroke alone, without its tile (`stroke`).
-const ICON_MONO: &str = include_str!("../assets/icon/icon-mono.svg");
-
 /// The stroke's widest, and the room kept beside it.
 const STROKE_W: f32 = 520.0;
 const STROKE_GAP: f32 = 44.0;
@@ -98,15 +94,6 @@ fn content_h(s: &App, k: &Kit, w: f32) -> f32 {
 const STROKE_ASPECT: f32 = 39.0 / 272.0;
 /// The wordmark's (about.rs): 1639 × 719.
 const MAKER_ASPECT: f32 = 719.0 / 1639.0;
-
-/// icon-mono.svg's path on a view of its own extent, in the current colour.
-fn stroke_icon() -> &'static Icon {
-    static ICON: OnceLock<Icon> = OnceLock::new();
-    ICON.get_or_init(|| {
-        let d = ICON_MONO.split_once(" d=\"").and_then(|(_, rest)| rest.split_once('"')).map_or("", |(d, _)| d);
-        Icon::svg("stroke", Box::leak(format!(r#"<svg viewBox="12 82 272 39"><path d="{d}" fill="currentColor"/></svg>"#).into_boxed_str()))
-    })
-}
 
 /// The brand wordmark as a quiet watermark: the product's own name, not any upstream artwork.
 fn stroke(k: &Kit, dark: bool, w: f32) -> El {

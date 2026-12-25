@@ -653,7 +653,7 @@ impl Ui {
         // is freed after its path is copied into a local buffer. `Default` leaves the unused
         // BROWSEINFOW fields (pidlRoot, display buffer, callback) null.
         unsafe {
-            let mut info = BROWSEINFOW {
+            let info = BROWSEINFOW {
                 hwndOwner: self.hwnd,
                 lpszTitle: w!("选择安装位置"),
                 ulFlags: BIF_RETURNONLYFSDIRS,
