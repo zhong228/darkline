@@ -18,7 +18,24 @@ const FOOTER: u64 = 32;
 /// Returns `(onlyoffice_root, webview2_root)` when a bundle is attached.
 pub fn ensure() -> Option<(PathBuf, PathBuf)> {
     let exe = std::env::current_exe().ok()?;
-    let cache = crate::app::app_dirs()?.cache().join("office-bundle");
+    // Portable builds keep their unpacked bundle beside the executable (D:),
+    // never on C:. Detect the appended footer or a `portable` marker.
+    let portable = {
+        let mut f = File::open(&exe).ok();
+        f.as_mut().and_then(|file| {
+            let len = file.metadata().ok()?.len();
+            if len < FOOTER { return Some(false); }
+            file.seek(SeekFrom::End(-(FOOTER as i64))).ok()?;
+            let mut footer = [0u8; 32];
+            file.read_exact(&mut footer).ok()?;
+            Some(&footer[..16] == MAGIC)
+        }).unwrap_or(false)
+    } || crate::portable::on();
+    let cache = if portable {
+        exe.parent()?.join(format!("{} Data", crate::brand::NAME)).join("cache").join("office-bundle")
+    } else {
+        crate::app::app_dirs()?.cache().join("office-bundle")
+    };
     let marker = cache.join(".ready");
     let office = cache.join("onlyoffice");
     let webview = cache.join("webview2");
