@@ -48,6 +48,10 @@ pub enum Op {
         /// and metadata) holding it go too.
         terms: Vec<String>,
         remove_hidden: bool,
+        /// Reconstruct the scan's own paper from nearby clean pixels instead of painting black.
+        /// Used only by in-place scanned-text editing; ordinary redaction stays opaque black.
+        #[serde(default)]
+        paper_inpaint: bool,
     },
     /// Replace the page list: pages of any source, in any order, repeated or rotated.
     SetPages { picks: Vec<Pick>, options: AssembleOptions },
@@ -336,7 +340,7 @@ impl Op {
             Op::InsertBlank { at, count, size } => super::blank::insert_blank(d, *at, *count, *size).map(|_| OpResult::None),
             Op::Draw { page, items } => super::draw::draw(d, *page, items).map(|_| OpResult::None),
             Op::AddText { page, item } => super::fonts::add_text(d, *page, item).map(|_| OpResult::None),
-            Op::Redact { areas, images, fill, terms, remove_hidden } => super::redact::redact(d, areas, images, *fill, terms, *remove_hidden).map(OpResult::Redacted),
+            Op::Redact { areas, images, fill, terms, remove_hidden, paper_inpaint } => super::redact::redact(d, areas, images, *fill, terms, *remove_hidden, *paper_inpaint).map(OpResult::Redacted),
             Op::SetPages { picks, options } => {
                 if picks.is_empty() {
                     return Err(reader_core::Error::new(reader_core::ErrorKind::InvalidArgument, "no pages selected"));

@@ -220,7 +220,7 @@ fn apply(s: &mut App) {
         }
     };
     let (terms, remove_hidden) = (s.edit.rd.terms.clone(), !s.edit.rd.keep_hidden);
-    let Some(OpResult::Redacted(report)) = super::apply(s, Op::Redact { areas: areas.clone(), images, fill: Some([0.0, 0.0, 0.0]), terms, remove_hidden }) else {
+    let Some(OpResult::Redacted(report)) = super::apply(s, Op::Redact { areas: areas.clone(), images, fill: Some([0.0, 0.0, 0.0]), terms, remove_hidden, paper_inpaint: false }) else {
         if let Some(e) = &s.edit.error {
             s.edit.error = Some(t::redact_not_applied_because(e));
         }

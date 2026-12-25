@@ -120,7 +120,7 @@ fn media_lists_extracts_and_redacts_to_nothing() {
     let areas = vec![(0usize, vec![screen, note])];
     let mut d = open(&bytes);
     let images = edit::redact::images_under(&d, &areas).unwrap();
-    let report = match d.apply(Op::Redact { areas: areas.clone(), images, fill: Some([0.0, 0.0, 0.0]), terms: vec![], remove_hidden: false }).unwrap() {
+    let report = match d.apply(Op::Redact { areas: areas.clone(), images, fill: Some([0.0, 0.0, 0.0]), terms: vec![], remove_hidden: false , paper_inpaint: false}).unwrap() {
         edit::OpResult::Redacted(r) => r,
         _ => panic!("not a redaction"),
     };
@@ -212,7 +212,7 @@ fn a_shared_clip_is_reported_and_remove_hidden_takes_both() {
     let screen = rect_of(&insp, "screen");
     let areas = vec![(0usize, vec![screen])];
     let images = edit::redact::images_under(&d, &areas).unwrap();
-    d.apply(Op::Redact { areas, images, fill: Some([0.0, 0.0, 0.0]), terms: vec!["intro".into()], remove_hidden: true }).unwrap();
+    d.apply(Op::Redact { areas, images, fill: Some([0.0, 0.0, 0.0]), terms: vec!["intro".into()], remove_hidden: true , paper_inpaint: false}).unwrap();
     let mut out = Vec::new();
     d.save_to(&mut out, &SaveOptions { mode: edit::SaveMode::Rewrite, ..Default::default() }).unwrap();
     let after = inspect(&out);
@@ -361,7 +361,7 @@ fn actions_naming_a_removed_media_annotation_go() {
     let areas = vec![(0usize, vec![screen])];
     let mut d = open(&bytes);
     let images = edit::redact::images_under(&d, &areas).unwrap();
-    let report = match d.apply(Op::Redact { areas, images, fill: Some([0.0, 0.0, 0.0]), terms: vec![], remove_hidden: false }).unwrap() {
+    let report = match d.apply(Op::Redact { areas, images, fill: Some([0.0, 0.0, 0.0]), terms: vec![], remove_hidden: false , paper_inpaint: false}).unwrap() {
         edit::OpResult::Redacted(r) => r,
         _ => panic!("not a redaction"),
     };

@@ -1663,7 +1663,7 @@ fn action_hits(d: &EditDoc, o: &Obj, ids: &std::collections::HashSet<(u32, u16)>
 /// `terms` is the text removed (what was under the areas, or the searches' matches): form values
 /// and alternate texts holding it go too; outline titles, metadata and annotations' text holding it
 /// go when `remove_hidden`, and are listed in the report either way.
-pub fn redact(d: &mut EditDoc, areas: &[(usize, Vec<[f64; 4]>)], images: &[RedactImage], fill: Option<[f64; 3]>, terms: &[String], remove_hidden: bool) -> Result<RedactReport> {
+pub fn redact(d: &mut EditDoc, areas: &[(usize, Vec<[f64; 4]>)], images: &[RedactImage], fill: Option<[f64; 3]>, terms: &[String], remove_hidden: bool, paper_inpaint: bool) -> Result<RedactReport> {
     let mut report = RedactReport::default();
     // A term under three non-whitespace characters matches too much unrelated text to sweep the
     // document's other channels; it is named in the report rather than dropped without a trace,
@@ -1727,7 +1727,7 @@ pub fn redact(d: &mut EditDoc, areas: &[(usize, Vec<[f64; 4]>)], images: &[Redac
         lost.insert(pid, std::mem::take(&mut cx.mcids));
         // The pictures of what couldn't be cut, from the page as it still is in `d`.
         let patches = std::mem::take(&mut cx.raster);
-        fill_rasters(d, *p, &patches, rects, fill.is_none())?;
+        fill_rasters(d, *p, &patches, rects, paper_inpaint)?;
         // Annotations touching an area go first: the resources of the ones that survive are
         // still needed when the page's are pruned below.
         let t = g.to_page();
@@ -1799,11 +1799,10 @@ pub fn redact(d: &mut EditDoc, areas: &[(usize, Vec<[f64; 4]>)], images: &[Redac
         report.annotations_removed += purge_annots(d, &mut removed);
         report.actions_removed = sweep_actions(d, &removed);
     }
-    // Image pixels (the image is changed wherever it is used). When `fill` is None the caller
-    // asked for the scan's paper to be reconstructed rather than a flat rectangle, so inpaint the
-    // image itself instead of blacking it out underneath a coloured patch.
+    // Image pixels (the image is changed wherever it is used). In-place scanned-text editing asks
+    // for paper reconstruction instead of opaque black; ordinary redaction stays black.
     let all: Vec<[f64; 4]> = areas.iter().flat_map(|(_, r)| r.iter().copied()).collect();
-    let image_fill = if fill.is_none() { ImageFill::Inpaint } else { ImageFill::Solid(0) };
+    let image_fill = if paper_inpaint { ImageFill::Inpaint } else { ImageFill::Solid(0) };
     for img in images {
         let Some(data) = paint_image(img, &all, image_fill) else { continue };
         let old = d.get_dict(img.image).unwrap_or_default();

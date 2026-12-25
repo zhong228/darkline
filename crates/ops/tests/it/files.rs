@@ -167,7 +167,7 @@ fn a_pending_redactions_pixels_never_reach_the_journal() {
     let images = edit::redact::images_under(&doc, &areas).unwrap();
     assert_eq!(images.len(), 1, "the image under the area");
     assert_eq!(images[0].data, px);
-    doc.apply(Op::Redact { areas, images, fill: None, terms: Vec::new(), remove_hidden: false }).unwrap();
+    doc.apply(Op::Redact { areas, images, fill: None, terms: Vec::new(), remove_hidden: false , paper_inpaint: false}).unwrap();
     let body = match journal::Journal::of(&doc, 0) {
         Ok(j) => j.encode(),
         Err(_) => Vec::new(),

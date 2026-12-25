@@ -73,7 +73,7 @@ impl MobileView {
             let terms = redact::text_under(doc, &areas).map_err(t::redact_not_applied_because)?;
             let images = redact::images_under(&candidate, &areas).map_err(t::redact_not_applied_because)?;
             candidate
-                .apply(Op::Redact { areas: areas.clone(), images, fill: Some([0.; 3]), terms, remove_hidden: true })
+                .apply(Op::Redact { areas: areas.clone(), images, fill: Some([0.; 3]), terms, remove_hidden: true , paper_inpaint: false})
                 .map_err(t::redact_not_applied_because)?;
             let preview = candidate.overlay().and_then(|overlay| base.with_overlay(overlay)).map_err(t::redact_unchecked)?;
             let (remaining, _) = redact::leftover(&preview, &areas).map_err(t::redact_unchecked)?;

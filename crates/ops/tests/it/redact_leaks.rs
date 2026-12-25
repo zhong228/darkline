@@ -88,7 +88,7 @@ impl<'a> Ask<'a> {
 fn redact_save(bytes: &[u8], a: &Ask) -> reader_core::Result<Vec<u8>> {
     let mut d = edit::open(Arc::new(Bytes::Owned(bytes.to_vec())), a.password, None)?;
     let images = redact::images_under(&d, &a.areas)?;
-    d.apply(Op::Redact { areas: a.areas.clone(), images, fill: a.fill, terms: a.terms.clone(), remove_hidden: a.remove_hidden })?;
+    d.apply(Op::Redact { areas: a.areas.clone(), images, fill: a.fill, terms: a.terms.clone(), remove_hidden: a.remove_hidden , paper_inpaint: false})?;
     d.to_bytes(&SaveOptions::default())
 }
 
@@ -278,7 +278,7 @@ fn form_values_and_xfa_holding_the_text_are_cleared() {
     // Both fields counted: the one whose widget went, and the one whose value held the text.
     let mut d = edit::open(Arc::new(Bytes::Owned(bytes.clone())), None, None).unwrap();
     let a = Ask::new(secret_areas(&bytes, None));
-    let rep = match d.apply(Op::Redact { areas: a.areas, images: vec![], fill: None, terms: a.terms, remove_hidden: true }).unwrap() {
+    let rep = match d.apply(Op::Redact { areas: a.areas, images: vec![], fill: None, terms: a.terms, remove_hidden: true , paper_inpaint: false}).unwrap() {
         edit::OpResult::Redacted(r) => r,
         _ => panic!("a report"),
     };
@@ -368,7 +368,7 @@ fn hidden_text_is_listed_when_not_removed() {
     );
     let mut d = edit::open(Arc::new(Bytes::Owned(objs)), None, None).unwrap();
     let areas = secret_areas(&d.to_bytes(&SaveOptions::default()).unwrap(), None);
-    let rep = match d.apply(Op::Redact { areas, images: vec![], fill: None, terms: vec!["secret".into()], remove_hidden: false }).unwrap() {
+    let rep = match d.apply(Op::Redact { areas, images: vec![], fill: None, terms: vec!["secret".into()], remove_hidden: false , paper_inpaint: false}).unwrap() {
         edit::OpResult::Redacted(r) => r,
         _ => panic!("a report"),
     };
@@ -405,7 +405,7 @@ fn annotation_text_holding_the_text_is_cleaned_when_asked() {
     let out = redact_save(&bytes, &Ask::new(areas.clone())).unwrap();
     assert_eq!(leaks(&out, None), Vec::<String>::new());
     let mut d = edit::open(Arc::new(Bytes::Owned(bytes)), None, None).unwrap();
-    let rep = match d.apply(Op::Redact { areas, images: vec![], fill: None, terms: vec!["SECRET".into()], remove_hidden: false }).unwrap() {
+    let rep = match d.apply(Op::Redact { areas, images: vec![], fill: None, terms: vec!["SECRET".into()], remove_hidden: false , paper_inpaint: false}).unwrap() {
         edit::OpResult::Redacted(r) => r,
         _ => panic!("a report"),
     };
@@ -432,7 +432,7 @@ fn piece_info_holding_the_text_is_listed_and_removed() {
     let bytes = piece_info_doc();
     let areas = secret_areas(&bytes, None);
     let mut d = edit::open(Arc::new(Bytes::Owned(bytes.clone())), None, None).unwrap();
-    let rep = match d.apply(Op::Redact { areas: areas.clone(), images: vec![], fill: None, terms: vec!["SECRET".into()], remove_hidden: false }).unwrap() {
+    let rep = match d.apply(Op::Redact { areas: areas.clone(), images: vec![], fill: None, terms: vec!["SECRET".into()], remove_hidden: false , paper_inpaint: false}).unwrap() {
         edit::OpResult::Redacted(r) => r,
         _ => panic!("a report"),
     };
@@ -461,7 +461,7 @@ fn a_layer_named_with_the_text_is_listed_and_removed() {
     let bytes = named_layer_doc();
     let areas = secret_areas(&bytes, None);
     let mut d = edit::open(Arc::new(Bytes::Owned(bytes.clone())), None, None).unwrap();
-    let rep = match d.apply(Op::Redact { areas: areas.clone(), images: vec![], fill: None, terms: vec!["SECRET".into()], remove_hidden: false }).unwrap() {
+    let rep = match d.apply(Op::Redact { areas: areas.clone(), images: vec![], fill: None, terms: vec!["SECRET".into()], remove_hidden: false , paper_inpaint: false}).unwrap() {
         edit::OpResult::Redacted(r) => r,
         _ => panic!("a report"),
     };
@@ -489,7 +489,7 @@ fn a_pages_own_metadata_holding_the_text_is_listed_and_removed() {
     let bytes = page_metadata_doc();
     let areas = secret_areas(&bytes, None);
     let mut d = edit::open(Arc::new(Bytes::Owned(bytes.clone())), None, None).unwrap();
-    let rep = match d.apply(Op::Redact { areas: areas.clone(), images: vec![], fill: None, terms: vec!["SECRET".into()], remove_hidden: false }).unwrap() {
+    let rep = match d.apply(Op::Redact { areas: areas.clone(), images: vec![], fill: None, terms: vec!["SECRET".into()], remove_hidden: false , paper_inpaint: false}).unwrap() {
         edit::OpResult::Redacted(r) => r,
         _ => panic!("a report"),
     };
@@ -516,7 +516,7 @@ fn an_outlined_doc_with_a_short_title() -> Vec<u8> {
 fn a_short_term_is_reported_not_silently_dropped() {
     let bytes = an_outlined_doc_with_a_short_title();
     let mut d = edit::open(Arc::new(Bytes::Owned(bytes)), None, None).unwrap();
-    let rep = match d.apply(Op::Redact { areas: vec![(0, vec![[0.0, 0.0, 1.0, 1.0]])], images: vec![], fill: None, terms: vec!["AB".into()], remove_hidden: true }).unwrap() {
+    let rep = match d.apply(Op::Redact { areas: vec![(0, vec![[0.0, 0.0, 1.0, 1.0]])], images: vec![], fill: None, terms: vec!["AB".into()], remove_hidden: true , paper_inpaint: false}).unwrap() {
         edit::OpResult::Redacted(r) => r,
         _ => panic!("a report"),
     };
@@ -591,7 +591,7 @@ fn a_redacted_encrypted_document_stays_encrypted() {
     let mut d = edit::open(Arc::new(Bytes::Owned(bytes)), Some("pw"), None).unwrap();
     let areas = vec![(0, vec![[0.0, 0.0, 100.0, 200.0]])];
     let images = redact::images_under(&d, &areas).unwrap();
-    d.apply(Op::Redact { areas, images, fill: None, terms: vec![], remove_hidden: false }).unwrap();
+    d.apply(Op::Redact { areas, images, fill: None, terms: vec![], remove_hidden: false , paper_inpaint: false}).unwrap();
     let o = SaveOptions { encrypt: reader_ops::pdf::crypt::kept(d.source(0)).unwrap(), ..Default::default() };
     let out = d.to_bytes(&o).unwrap();
     assert!(Document::from_bytes(out.clone(), None).is_err(), "it opens without the password");

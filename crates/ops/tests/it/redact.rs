@@ -47,7 +47,7 @@ fn open(b: &[u8]) -> EditDoc {
 fn apply(d: &mut EditDoc, areas: Vec<(usize, Vec<[f64; 4]>)>) {
     let images = redact::images_under(d, &areas).unwrap();
     assert_eq!(images.len(), 1, "the page image is under the area");
-    d.apply(Op::Redact { areas, images, fill: None, terms: vec![], remove_hidden: false }).unwrap();
+    d.apply(Op::Redact { areas, images, fill: None, terms: vec![], remove_hidden: false , paper_inpaint: false}).unwrap();
 }
 
 /// The saved page's pixel at a page point (1 px per point), with no boxes drawn (fill none).
@@ -86,7 +86,7 @@ fn text_goes_on_a_page_turned_in_a_page_list() {
     // Turned 90 degrees clockwise, SECRET runs down the page near its right edge.
     let areas = vec![(0, vec![[140.0, 10.0, 175.0, 110.0]])];
     let images = redact::images_under(&d, &areas).unwrap();
-    d.apply(Op::Redact { areas, images, fill: None, terms: vec![], remove_hidden: false }).unwrap();
+    d.apply(Op::Redact { areas, images, fill: None, terms: vec![], remove_hidden: false , paper_inpaint: false}).unwrap();
     let out = d.to_bytes(&SaveOptions::default()).unwrap();
     let text = Document::from_bytes(out, None).unwrap().text_page(0).unwrap().text();
     assert!(!text.contains("SECRET") && text.contains("public"), "{text:?}");

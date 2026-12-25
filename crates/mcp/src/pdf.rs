@@ -2499,7 +2499,7 @@ impl Run<'_> {
         }
         let images = redact::images_under(self.d, &areas).map_err(|e| e.to_string())?;
         let remove_hidden = !self.bool("keep_hidden").unwrap_or(false);
-        let OpResult::Redacted(report) = self.apply(Op::Redact { areas: areas.clone(), images, fill: Some([0.0, 0.0, 0.0]), terms, remove_hidden })? else { return Ok(json!({})) };
+        let OpResult::Redacted(report) = self.apply(Op::Redact { areas: areas.clone(), images, fill: Some([0.0, 0.0, 0.0]), terms, remove_hidden, paper_inpaint: false })? else { return Ok(json!({})) };
         // Proven by reading the text again: nothing may be left under an area, nor found.
         match redact::leftover(&self.view()?, &areas) {
             Ok((0, _)) => {}

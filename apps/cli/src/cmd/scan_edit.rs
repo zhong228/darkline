@@ -110,7 +110,7 @@ pub fn run(a: &ScanEditArgs, g: &Global) -> Result<(), Fail> {
     // Paint over the images under the found boxes, in white so the replacement reads clearly.
     let images = edit::redact::images_under(&doc, &areas).map_err(Fail::from)?;
     let terms: Vec<String> = a.find.clone().into_iter().collect();
-    doc.apply(Op::Redact { areas: areas.clone(), images, fill: Some([1.0, 1.0, 1.0]), terms, remove_hidden: false }).map_err(Fail::from)?;
+    doc.apply(Op::Redact { areas: areas.clone(), images, fill: Some([1.0, 1.0, 1.0]), terms, remove_hidden: false , paper_inpaint: false}).map_err(Fail::from)?;
     // Draw the replacement at each box, top-left aligned, sized to the box.
     for r in &rects {
         let item = edit::fonts::TextBox {

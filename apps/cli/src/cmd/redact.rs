@@ -133,7 +133,7 @@ pub fn run(a: &RedactArgs, g: &Global) -> Result<(), Fail> {
     };
     // Images drawn under an area: their pixels get painted over.
     let images = edit::redact::images_under(&doc, &areas).map_err(Fail::from)?;
-    let rep = match doc.apply(edit::Op::Redact { areas: areas.clone(), images, fill, terms, remove_hidden: a.remove_hidden }).map_err(Fail::from)? {
+    let rep = match doc.apply(edit::Op::Redact { areas: areas.clone(), images, fill, terms, remove_hidden: a.remove_hidden , paper_inpaint: false}).map_err(Fail::from)? {
         edit::OpResult::Redacted(r) => r,
         _ => Default::default(),
     };

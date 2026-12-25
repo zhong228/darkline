@@ -410,7 +410,7 @@ pub fn commit_page_edit(s: &mut App) {
     let Ok(images) = edit::redact::images_under(&ed.doc, &page_areas) else { return };
     // `fill: None` asks redaction to reconstruct the scan's own paper from nearby clean rows
     // instead of painting a flat rectangle, so no white patch or frame is left around the words.
-    if super::apply(s, Op::Redact { areas: page_areas, images, fill: None, terms: vec![], remove_hidden: false }).is_none() { return; }
+    if super::apply(s, Op::Redact { areas: page_areas, images, fill: None, terms: vec![], remove_hidden: false , paper_inpaint: true}).is_none() { return; }
     for b in &m.boxes {
         if !b.changed || b.text.trim().is_empty() { continue; }
         let font = chosen_font(b.font, b.bold);
@@ -1033,7 +1033,7 @@ fn apply_picked(s: &mut App) {
         Err(e) => { reader_log::error!("scan edit: images under word: {e}"); return; }
     };
     let Some(OpResult::Redacted(_)) = super::apply(s, Op::Redact {
-        areas, images, fill: None, terms: vec![], remove_hidden: false,
+        areas, images, fill: None, terms: vec![], remove_hidden: false, paper_inpaint: true,
     }) else { return };
     let font = chosen_font(s.edit.scan_edit.font, s.edit.scan_edit.bold);
     let size = s.edit.scan_edit.size.text.trim().parse::<f64>().unwrap_or_else(|_| fit_size(p.rect)).clamp(6.0, 72.0);
@@ -1117,7 +1117,7 @@ fn apply_dialog(s: &mut App) {
     let areas = vec![(page, rects.clone())];
     let Some(ed) = super::editor(s) else { return };
     let Ok(images) = edit::redact::images_under(&ed.doc, &areas) else { return };
-    if super::apply(s, Op::Redact { areas, images, fill: None, terms: vec![], remove_hidden: false }).is_none() { return; }
+    if super::apply(s, Op::Redact { areas, images, fill: None, terms: vec![], remove_hidden: false , paper_inpaint: true}).is_none() { return; }
     let font = chosen_font(s.edit.scan_edit.font, s.edit.scan_edit.bold);
     let size = s.edit.scan_edit.size.text.trim().parse::<f64>().unwrap_or_else(|_| fit_size(rects[0])).clamp(6.0, 72.0);
     let color = COLOURS.get(s.edit.scan_edit.colour).map(|c| c.1).unwrap_or([0.0, 0.0, 0.0]);
