@@ -86,12 +86,17 @@ fn resources(dir: &Path, out: &Path, name: &str, maker: &str, version: &str) {
     let icon = dir.join("../desktop/assets/icon/icon.ico");
     let manifest = dir.join("setup.manifest");
     println!("cargo:rerun-if-changed={}", manifest.display());
+    println!("cargo:rerun-if-changed={}", icon.display());
+    // rc.exe parses the .rc file using the ANSI code page, so absolute paths with
+    // non-ASCII characters become mojibake. Copy the two resources into OUT_DIR and
+    // reference them by relative name (embed_resource passes /I OUT_DIR as UTF-16).
+    std::fs::copy(&icon, out.join("icon.ico")).unwrap();
+    std::fs::copy(&manifest, out.join("setup.manifest")).unwrap();
     let numeric = version.split(['.', '-']).take(3).map(|p| p.parse::<u16>().unwrap_or(0).to_string()).chain(std::iter::repeat("0".into())).take(4).collect::<Vec<_>>().join(",");
-    let slash = |p: &Path| p.display().to_string().replace('\\', "/");
     let script = format!(
         r#"#include <winver.h>
-1 ICON "{icon}"
-1 24 "{manifest}"
+1 ICON "icon.ico"
+1 24 "setup.manifest"
 1 VERSIONINFO
 FILEVERSION {numeric}
 PRODUCTVERSION {numeric}
@@ -115,8 +120,6 @@ BEGIN
   END
 END
 "#,
-        icon = slash(&icon),
-        manifest = slash(&manifest),
     );
     let rc = out.join("setup.rc");
     std::fs::write(&rc, script).unwrap();
