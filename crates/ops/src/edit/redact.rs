@@ -289,6 +289,9 @@ struct Ctx<'a> {
     raster: Vec<(Ref, reader_core::PixelRect, f32)>,
     /// Type 3 fonts' glyph procedures, by font as `fonts`.
     type3: HashMap<(Vec<u8>, usize), Option<std::rc::Rc<Type3>>>,
+    /// In-place scanned-text editing: cover touched image areas with a small paper-inpainted
+    /// patch instead of re-encoding the whole page image.
+    paper_inpaint: bool,
 }
 
 /// The resolution regions are drawn again at (points to pixels: 300 dpi), and the most pixels one
@@ -1156,6 +1159,35 @@ fn rewrite(d: &mut EditDoc, ops: Vec<Operation>, res: &Dict, base: Affine, cx: &
                         }
                     }
                 }
+                // WPS-style local patch: for an in-place scanned-text edit, draw only a narrow
+                // strip around the touched words, with the scan's paper reconstructed underneath.
+                // The original whole-page image is left byte-for-byte alone, so a one-word fix
+                // never pays for re-encoding a 20 MB scan.
+                if cx.paper_inpaint
+                    && let Some(Obj::Stream(s)) = d.dget(&xobjects, &name)
+                    && s.dict.name(b"Subtype") == Some(b"Image")
+                {
+                    let extent = xbox(gs.ctm, [0.0, 0.0, 1.0, 1.0]);
+                    if cx.rects.iter().any(|r| kurbo::Rect::new(r[0], r[1], r[2], r[3]).intersect(extent).area() > 0.0) {
+                        let mut region = cx.rects.iter().fold(extent, |acc, r| {
+                            let b = kurbo::Rect::new(r[0], r[1], r[2], r[3]).inflate(1.5, 1.5);
+                            acc.union(b)
+                        }).intersect(extent).intersect(cx.page_box);
+                        if let Some(c) = gs.clip {
+                            region = region.intersect(c);
+                        }
+                        if region.width() > 0.0 && region.height() > 0.0
+                            && let Some((ops, add)) = raster_patch(d, cx, gs.ctm, region)
+                        {
+                            out.push(op);
+                            out.extend(ops);
+                            forms.push(add);
+                            changed = true;
+                            mark(&mut spans);
+                            continue;
+                        }
+                    }
+                }
             }
             _ => {}
         }
@@ -1722,7 +1754,7 @@ pub fn redact(d: &mut EditDoc, areas: &[(usize, Vec<[f64; 4]>)], images: &[Redac
         }
         let res = d.inherited(pid, b"Resources").map(|o| d.resolve(&o)).and_then(|o| o.as_dict().cloned()).unwrap_or_default();
         let v = g.visible();
-        let mut cx = Ctx { rects: &user, report: &mut report, fonts: HashMap::new(), depth: 0, terms: &terms, mcids: Vec::new(), to_page: g.to_page(), page_box: kurbo::Rect::new(v[0], v[1], v[2], v[3]), raster: Vec::new(), type3: HashMap::new() };
+        let mut cx = Ctx { rects: &user, report: &mut report, fonts: HashMap::new(), depth: 0, terms: &terms, mcids: Vec::new(), to_page: g.to_page(), page_box: kurbo::Rect::new(v[0], v[1], v[2], v[3]), raster: Vec::new(), type3: HashMap::new(), paper_inpaint };
         let rewritten = rewrite(d, parse(&content), &res, Affine::IDENTITY, &mut cx);
         lost.insert(pid, std::mem::take(&mut cx.mcids));
         // The pictures of what couldn't be cut, from the page as it still is in `d`.

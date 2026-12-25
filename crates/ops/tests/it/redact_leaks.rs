@@ -368,7 +368,7 @@ fn hidden_text_is_listed_when_not_removed() {
     );
     let mut d = edit::open(Arc::new(Bytes::Owned(objs)), None, None).unwrap();
     let areas = secret_areas(&d.to_bytes(&SaveOptions::default()).unwrap(), None);
-    let rep = match d.apply(Op::Redact { areas, images: vec![], fill: None, terms: vec!["secret".into()], remove_hidden: false , paper_inpaint: false}).unwrap() {
+    let rep = match d.apply(Op::Redact { areas, images: vec![], fill: None, terms: vec!["secret".into()], remove_hidden: false, paper_inpaint: false}).unwrap() {
         edit::OpResult::Redacted(r) => r,
         _ => panic!("a report"),
     };
@@ -405,7 +405,7 @@ fn annotation_text_holding_the_text_is_cleaned_when_asked() {
     let out = redact_save(&bytes, &Ask::new(areas.clone())).unwrap();
     assert_eq!(leaks(&out, None), Vec::<String>::new());
     let mut d = edit::open(Arc::new(Bytes::Owned(bytes)), None, None).unwrap();
-    let rep = match d.apply(Op::Redact { areas, images: vec![], fill: None, terms: vec!["SECRET".into()], remove_hidden: false , paper_inpaint: false}).unwrap() {
+    let rep = match d.apply(Op::Redact { areas, images: vec![], fill: None, terms: vec!["SECRET".into()], remove_hidden: false, paper_inpaint: false}).unwrap() {
         edit::OpResult::Redacted(r) => r,
         _ => panic!("a report"),
     };
@@ -432,7 +432,7 @@ fn piece_info_holding_the_text_is_listed_and_removed() {
     let bytes = piece_info_doc();
     let areas = secret_areas(&bytes, None);
     let mut d = edit::open(Arc::new(Bytes::Owned(bytes.clone())), None, None).unwrap();
-    let rep = match d.apply(Op::Redact { areas: areas.clone(), images: vec![], fill: None, terms: vec!["SECRET".into()], remove_hidden: false , paper_inpaint: false}).unwrap() {
+    let rep = match d.apply(Op::Redact { areas: areas.clone(), images: vec![], fill: None, terms: vec!["SECRET".into()], remove_hidden: false, paper_inpaint: false}).unwrap() {
         edit::OpResult::Redacted(r) => r,
         _ => panic!("a report"),
     };
@@ -461,7 +461,7 @@ fn a_layer_named_with_the_text_is_listed_and_removed() {
     let bytes = named_layer_doc();
     let areas = secret_areas(&bytes, None);
     let mut d = edit::open(Arc::new(Bytes::Owned(bytes.clone())), None, None).unwrap();
-    let rep = match d.apply(Op::Redact { areas: areas.clone(), images: vec![], fill: None, terms: vec!["SECRET".into()], remove_hidden: false , paper_inpaint: false}).unwrap() {
+    let rep = match d.apply(Op::Redact { areas: areas.clone(), images: vec![], fill: None, terms: vec!["SECRET".into()], remove_hidden: false, paper_inpaint: false}).unwrap() {
         edit::OpResult::Redacted(r) => r,
         _ => panic!("a report"),
     };
@@ -489,7 +489,7 @@ fn a_pages_own_metadata_holding_the_text_is_listed_and_removed() {
     let bytes = page_metadata_doc();
     let areas = secret_areas(&bytes, None);
     let mut d = edit::open(Arc::new(Bytes::Owned(bytes.clone())), None, None).unwrap();
-    let rep = match d.apply(Op::Redact { areas: areas.clone(), images: vec![], fill: None, terms: vec!["SECRET".into()], remove_hidden: false , paper_inpaint: false}).unwrap() {
+    let rep = match d.apply(Op::Redact { areas: areas.clone(), images: vec![], fill: None, terms: vec!["SECRET".into()], remove_hidden: false, paper_inpaint: false}).unwrap() {
         edit::OpResult::Redacted(r) => r,
         _ => panic!("a report"),
     };
@@ -591,7 +591,7 @@ fn a_redacted_encrypted_document_stays_encrypted() {
     let mut d = edit::open(Arc::new(Bytes::Owned(bytes)), Some("pw"), None).unwrap();
     let areas = vec![(0, vec![[0.0, 0.0, 100.0, 200.0]])];
     let images = redact::images_under(&d, &areas).unwrap();
-    d.apply(Op::Redact { areas, images, fill: None, terms: vec![], remove_hidden: false , paper_inpaint: false}).unwrap();
+    d.apply(Op::Redact { areas, images, fill: None, terms: vec![], remove_hidden: false, paper_inpaint: false}).unwrap();
     let o = SaveOptions { encrypt: reader_ops::pdf::crypt::kept(d.source(0)).unwrap(), ..Default::default() };
     let out = d.to_bytes(&o).unwrap();
     assert!(Document::from_bytes(out.clone(), None).is_err(), "it opens without the password");

@@ -47,7 +47,7 @@ fn open(b: &[u8]) -> EditDoc {
 fn apply(d: &mut EditDoc, areas: Vec<(usize, Vec<[f64; 4]>)>) {
     let images = redact::images_under(d, &areas).unwrap();
     assert_eq!(images.len(), 1, "the page image is under the area");
-    d.apply(Op::Redact { areas, images, fill: None, terms: vec![], remove_hidden: false , paper_inpaint: false}).unwrap();
+    d.apply(Op::Redact { areas, images, fill: None, terms: vec![], remove_hidden: false, paper_inpaint: false}).unwrap();
 }
 
 /// The saved page's pixel at a page point (1 px per point), with no boxes drawn (fill none).
@@ -86,7 +86,7 @@ fn text_goes_on_a_page_turned_in_a_page_list() {
     // Turned 90 degrees clockwise, SECRET runs down the page near its right edge.
     let areas = vec![(0, vec![[140.0, 10.0, 175.0, 110.0]])];
     let images = redact::images_under(&d, &areas).unwrap();
-    d.apply(Op::Redact { areas, images, fill: None, terms: vec![], remove_hidden: false , paper_inpaint: false}).unwrap();
+    d.apply(Op::Redact { areas, images, fill: None, terms: vec![], remove_hidden: false, paper_inpaint: false}).unwrap();
     let out = d.to_bytes(&SaveOptions::default()).unwrap();
     let text = Document::from_bytes(out, None).unwrap().text_page(0).unwrap().text();
     assert!(!text.contains("SECRET") && text.contains("public"), "{text:?}");
@@ -104,5 +104,32 @@ fn redaction_holds_on_edited_pages() {
     for (name, case) in cases {
         eprintln!("case: {name}");
         case();
+    }
+}
+
+/// In-place scanned-text editing: a local paper-inpainted patch removes the touched words
+/// without blacking them out and without re-encoding the whole page image.
+#[test]
+fn paper_inpaint_patches_only_touched_region() {
+    let mut d = open(&doc());
+    let areas = vec![(0usize, vec![[15.0, 20.0, 120.0, 55.0]])];
+    let report = match d.apply(Op::Redact {
+        areas, images: vec![], fill: None, terms: vec![], remove_hidden: false, paper_inpaint: true,
+    }).unwrap() {
+        edit::OpResult::Redacted(r) => r,
+        _ => panic!("expected a redaction report"),
+    };
+    assert!(report.regions_rasterised > 0, "a local raster patch must cover the touched words");
+    let out = d.to_bytes(&SaveOptions::default()).unwrap();
+    let result = Document::from_bytes(out, None).unwrap();
+    let text = result.text_page(0).unwrap().text();
+    assert!(!text.contains("SECRET") && text.contains("public"), "{text:?}");
+    let b = result.render(&RenderRequest { annotations: false, ..RenderRequest::page(0, 1.0) }, &CancelToken::new()).unwrap();
+    for y in 20..55 {
+        for x in 15..120 {
+            let i = ((y * b.width + x) * 4) as usize;
+            assert_eq!([b.data[i], b.data[i + 1], b.data[i + 2]], [255, 255, 255],
+                "erased pixel ({x},{y}) must be paper white, never black");
+        }
     }
 }

@@ -405,12 +405,10 @@ pub fn commit_page_edit(s: &mut App) {
         areas.push([r[0] - 0.5, r[1] - 0.5, r[2] + 0.5, r[3] + 0.5]);
     }
     if areas.is_empty() { return; }
-    let Some(ed) = super::editor(s) else { return };
     let page_areas = vec![(m.page, areas)];
-    let Ok(images) = edit::redact::images_under(&ed.doc, &page_areas) else { return };
-    // `fill: None` asks redaction to reconstruct the scan's own paper from nearby clean rows
-    // instead of painting a flat rectangle, so no white patch or frame is left around the words.
-    if super::apply(s, Op::Redact { areas: page_areas, images, fill: None, terms: vec![], remove_hidden: false , paper_inpaint: true}).is_none() { return; }
+    // Local paper-inpainted patch: only the touched strip of the scan is redrawn, so the page
+    // image is never re-encoded and there is no black block, white patch or frame.
+    if super::apply(s, Op::Redact { areas: page_areas, images: vec![], fill: None, terms: vec![], remove_hidden: false, paper_inpaint: true }).is_none() { return; }
     for b in &m.boxes {
         if !b.changed || b.text.trim().is_empty() { continue; }
         let font = chosen_font(b.font, b.bold);
@@ -1025,15 +1023,10 @@ fn apply_picked(s: &mut App) {
     let Some(p) = s.edit.scan_edit.picked.clone() else { return };
     let text = s.edit.scan_edit.text.text.trim().to_string();
     if text.is_empty() { return; }
-    let Some(ed) = super::editor(s) else { return };
     let r = [p.rect[0] - 0.5, p.rect[1] - 0.5, p.rect[2] + 0.5, p.rect[3] + 0.5];
     let areas = vec![(p.page, vec![r])];
-    let images = match edit::redact::images_under(&ed.doc, &areas) {
-        Ok(i) => i,
-        Err(e) => { reader_log::error!("scan edit: images under word: {e}"); return; }
-    };
     let Some(OpResult::Redacted(_)) = super::apply(s, Op::Redact {
-        areas, images, fill: None, terms: vec![], remove_hidden: false, paper_inpaint: true,
+        areas, images: vec![], fill: None, terms: vec![], remove_hidden: false, paper_inpaint: true,
     }) else { return };
     let font = chosen_font(s.edit.scan_edit.font, s.edit.scan_edit.bold);
     let size = s.edit.scan_edit.size.text.trim().parse::<f64>().unwrap_or_else(|_| fit_size(p.rect)).clamp(6.0, 72.0);
@@ -1115,9 +1108,7 @@ fn apply_dialog(s: &mut App) {
         }
     }
     let areas = vec![(page, rects.clone())];
-    let Some(ed) = super::editor(s) else { return };
-    let Ok(images) = edit::redact::images_under(&ed.doc, &areas) else { return };
-    if super::apply(s, Op::Redact { areas, images, fill: None, terms: vec![], remove_hidden: false , paper_inpaint: true}).is_none() { return; }
+    if super::apply(s, Op::Redact { areas, images: vec![], fill: None, terms: vec![], remove_hidden: false, paper_inpaint: true }).is_none() { return; }
     let font = chosen_font(s.edit.scan_edit.font, s.edit.scan_edit.bold);
     let size = s.edit.scan_edit.size.text.trim().parse::<f64>().unwrap_or_else(|_| fit_size(rects[0])).clamp(6.0, 72.0);
     let color = COLOURS.get(s.edit.scan_edit.colour).map(|c| c.1).unwrap_or([0.0, 0.0, 0.0]);
