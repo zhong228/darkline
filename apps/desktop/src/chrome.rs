@@ -281,7 +281,8 @@ pub fn tab_bar(s: &App, k: &Kit, insets: rune::ChromeInsets, strip_w: Option<f32
         .fill(c.bg_deep);
     // The app's menu at the row's start on every OS, after the traffic lights on macOS (`menu::popup`).
     let bar = bar.leading(crate::rail::leading(s, k, menu_button(s, k)));
-    let bar = if s.tab_layout.vertical {
+    let vertical = s.tab_layout.vertical && !cfg!(feature = "office");
+    let bar = if vertical {
         bar.center(text(s.tab().map_or_else(String::new, |tab| tab.title.clone())).font(k.ty.ui_medium).color(c.text_base).truncate_middle())
     } else {
         bar.tabs(strip(s, k, strip_w, false, false))
@@ -314,9 +315,14 @@ pub(crate) fn strip(s: &App, k: &Kit, strip_w: Option<f32>, vertical: bool, comp
     let paired = crate::split::other(s).map(|(i, _)| s.tabs[i].id).filter(|id| Some(*id) != s.tab().map(|t| t.id));
     let hover = c.hover;
     let items = s.tabs.iter().zip(&ids).map(|(tab, id)| {
+        #[cfg(feature = "office")]
+        let office_kind = tab.office.as_ref().map(|o| o.kind);
         let status = match (&tab.doc, &tab.error) {
             // A Start tab isn't opening anything.
             _ if tab.start => None,
+            // Embedded Office tabs are live WebView2 views, never "busy".
+            #[cfg(feature = "office")]
+            (_, None) if office_kind.is_some() => None,
             (_, Some(_)) => Some(TabItemStatus::Failed),
             (None, None) => Some(TabItemStatus::Busy),
             // Edited (rune-kit has no edited state yet: Unread's dot, said as "Edited").
@@ -329,13 +335,27 @@ pub(crate) fn strip(s: &App, k: &Kit, strip_w: Option<f32>, vertical: bool, comp
         // The speaker button must stay out of `lead()`, which hides its avatar from the
         // accessibility tree; it is painted over a transparent spacer in `decorate` instead.
         let audio_mark = crate::media::tab_mark(s, tab_id, k);
+        #[cfg(feature = "office")]
+        let label = if tab.start { "首页" } else { distinct_title(&tab.title, &s.tabs, vertical, s.tab_layout.width) };
+        #[cfg(not(feature = "office"))]
         let label = distinct_title(&tab.title, &s.tabs, vertical, s.tab_layout.width);
         let item = TabItem::new(id.as_str(), if vertical { "" } else { label })
             .drag_out(!s.tab_groups.is_empty()).help(tab.title.clone());
         // Playing/muted audio icon on the tab (or an agent working in it), seen from any tab.
+        #[cfg(feature = "office")]
+        let badge = office_kind.map(|kind| {
+            let ink = match kind {
+                crate::office::Kind::Doc => Color { r: 0.20, g: 0.45, b: 0.85, a: 1.0 },
+                crate::office::Kind::Sheet => Color { r: 0.16, g: 0.60, b: 0.38, a: 1.0 },
+            };
+            el().size(16.0, 16.0).radius(3.0).fill(ink).center()
+                .child(text(kind.badge()).font(rune::TextStyle::new(10.0, 700.0)).color(Color::WHITE))
+        });
         let item = match (&audio_mark, crate::agents::view::tab_mark(s, tab_id, k)) {
             (Some(_), _) => item.avatar(el().size(k.text_size(16.0), k.text_size(16.0))),
             (None, Some(mark)) => item.avatar(mark),
+            #[cfg(feature = "office")]
+            (None, None) if let Some(badge) = badge => item.avatar(badge),
             (None, None) => item.icon(if in_pair { &ic::SPLIT } else { &ic::FILE_DOCUMENT }),
         };
         item

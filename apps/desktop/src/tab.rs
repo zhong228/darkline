@@ -37,6 +37,9 @@ pub struct Tab {
     /// A Start tab (`+`, ⌘T): no file yet, the start screen in its place (start.rs). A file
     /// opened from it takes the tab (`App::open_path`); it's never kept with the session.
     pub start: bool,
+    /// An embedded Word/Excel tab (WPS-style unified tab bar), if any.
+    #[cfg(feature = "office")]
+    pub office: Option<crate::office::TabOffice>,
     /// The tab group it belongs to (`App::tab_groups`), if any.
     pub group: Option<u64>,
     pub title: String,
@@ -92,6 +95,8 @@ impl Tab {
             id,
             path,
             start: false,
+            #[cfg(feature = "office")]
+            office: None,
             group: None,
             title,
             doc: None,
@@ -123,7 +128,11 @@ impl Tab {
 
     /// A Start tab: no file, the start screen, called New tab.
     pub fn start(id: u64) -> Self {
-        Self { start: true, title: reader_i18n::t::mobile_new_tab().into(), ..Self::new(id, PathBuf::new()) }
+        #[cfg(feature = "office")]
+        let title = "首页".to_string();
+        #[cfg(not(feature = "office"))]
+        let title = reader_i18n::t::mobile_new_tab().into();
+        Self { start: true, title, ..Self::new(id, PathBuf::new()) }
     }
 
     /// Keep both cameras in step, including the one behind an inactive split.

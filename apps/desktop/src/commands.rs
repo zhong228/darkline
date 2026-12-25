@@ -1182,11 +1182,11 @@ fn table() -> Vec<Command> {
     }
     #[cfg(feature = "office")]
     {
-        list.push(plain("File", msg::OFFICE_NEW_DOC, |_, _| {
-            let _ = crate::office::open(crate::office::Kind::Doc);
+        list.push(plain("File", msg::OFFICE_NEW_DOC, |s, tx| {
+            let _ = crate::office::open_tab(s, crate::office::Kind::Doc, tx);
         }).id_("office-new-doc"));
-        list.push(plain("File", msg::OFFICE_NEW_SHEET, |_, _| {
-            let _ = crate::office::open(crate::office::Kind::Sheet);
+        list.push(plain("File", msg::OFFICE_NEW_SHEET, |s, tx| {
+            let _ = crate::office::open_tab(s, crate::office::Kind::Sheet, tx);
         }).id_("office-new-sheet"));
     }
     list

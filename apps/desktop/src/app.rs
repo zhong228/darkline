@@ -600,6 +600,9 @@ pub fn init_with(headless: bool) -> App {
         app.sidebar = sess.sidebar;
         crate::edit::restore_panel(&mut app, &sess.sidebar_panel);
         app.tab_layout = sess.tab_layout;
+        // WPS-style unified tab strip across PDF / Word / Excel.
+        #[cfg(feature = "office")]
+        { app.tab_layout.vertical = false; }
         app.tab_groups = sess.tab_groups.clone();
         app.recent = sess.recent.clone();
         crate::recents::restore(&mut app, &sess.recent_meta);
@@ -647,6 +650,11 @@ pub fn init_with(headless: bool) -> App {
     }
     for p in args {
         app.open_path(p);
+    }
+    // WPS-style unified window always keeps a "首页" tab available.
+    #[cfg(feature = "office")]
+    if app.tabs.is_empty() && !app.headless {
+        app.new_start_tab(None);
     }
     crate::launch::mark("app.init.done");
     app
@@ -748,6 +756,8 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     // WPS-style scanned-text editing: keep the OCR progress visible and frame the lines as soon
     // as the worker recognises them, without blocking the UI thread.
     changed |= crate::edit::scan_edit::tick(s);
+    #[cfg(feature = "office")]
+    { changed |= crate::office::tick(s, tx); }
     changed |= crate::keymap::alt_menu(s, tx);
     if !s.polled {
         s.polled = true;
@@ -1416,6 +1426,8 @@ impl App {
         let in_split = self.split.is_some();
         let keep = crate::split::closing(self, self.tabs[i].id);
         let mut tab = self.tabs.remove(i);
+        #[cfg(feature = "office")]
+        crate::office::on_tab_closed(tab.id);
         tab.search.stop();
         if tab.edit.untitled {
             crate::edit::image_pages::forget(&tab.path);

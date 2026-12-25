@@ -213,6 +213,24 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
             })
             .accepts_drag(|s: &App, paths: &[std::path::PathBuf]| s.tabs.is_empty() || s.start_active() || paths.iter().any(|p| !edit::image_pages::is_image(p)));
     }
+    // WPS-style unified body: every document type uses the same tab strip.
+    // Office tabs embed their WebView2 child in a NativeView slot; the Home
+    // screen fills the whole body; PDF tabs keep the native Rune chrome.
+    let body = {
+        #[cfg(feature = "office")]
+        let office = crate::office::view(s);
+        #[cfg(feature = "office")]
+        if let Some(view) = office {
+            view
+        } else if s.tabs.is_empty() || s.start_active() {
+            rune::el().key("start-full").w_full().grow(1.0).min_h(0.0)
+                .child(crate::start::view(s, k, None))
+        } else {
+            rail::body(s, k, cx.window_size(), cx.layout_with("body", |r| r[1]).unwrap_or(chrome::TITLEBAR_H), viewer::viewer(s, k, dark)).transition(rune::Transition::none())
+        }
+        #[cfg(not(feature = "office"))]
+        rail::body(s, k, cx.window_size(), cx.layout_with("body", |r| r[1]).unwrap_or(chrome::TITLEBAR_H), viewer::viewer(s, k, dark)).transition(rune::Transition::none())
+    };
     let root = root
         .on_key_up(keymap::key_up)
         .on_window_focus(|s: &mut App, focused: bool, tx: &mut Tx| {
@@ -227,9 +245,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         .instant_entrances()
         .on_button(nav::on_button)
         .child(chrome::tab_bar(s, k, insets, strip_w))
-        // Changing tab orientation replaces the body's parent. An exiting copy would
-        // paint its old paper over the live page while the GPU slot has already moved.
-        .child(rail::body(s, k, cx.window_size(), cx.layout_with("body", |r| r[1]).unwrap_or(chrome::TITLEBAR_H), viewer::viewer(s, k, dark)).transition(rune::Transition::none()));
+        .child(body);
     let root = files::drop_target(root);
     // Linux has no native pop-up menus: Rune hands them over and rune-kit draws them.
     let mut layer = Vec::new();
@@ -395,15 +411,6 @@ pub fn run() {
     // window's, so it costs a launch one look at the arguments.
     if std::env::args_os().nth(1).is_some_and(|a| a == "--mcp") {
         std::process::exit(agents::local::bridge());
-    }
-    #[cfg(feature = "office")]
-    {
-        let arg = std::env::args().nth(1).unwrap_or_default();
-        if arg == "--office-doc" || arg == "--office-sheet" {
-            let kind = if arg == "--office-doc" { office::Kind::Doc } else { office::Kind::Sheet };
-            let _ = office::run(kind);
-            return;
-        }
     }
     #[cfg(any(windows, target_os = "linux"))]
     if !boot::primary() {

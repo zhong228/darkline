@@ -96,7 +96,7 @@ pub fn reserved(layout: TabLayout, window: f32) -> f32 {
 }
 
 pub fn body(s: &App, k: &Kit, window: (f32, f32), y: f32, viewer: El) -> El {
-    if !s.tab_layout.vertical {
+    if !s.tab_layout.vertical || cfg!(feature = "office") {
         return chrome::body(s, k, k.dark, window, y, viewer);
     }
     let layout = s.tab_layout;
