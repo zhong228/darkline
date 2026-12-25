@@ -3139,3 +3139,6 @@ scan-edit-done = 已替換 { $count ->
 }。
 scan-edit-font = 字型（如 宋體、SimSun、Microsoft YaHei）
 scan-edit-size = 字級（點，留空=與原字一致）
+
+office-new-doc = 新建 Word 文件
+office-new-sheet = 新建 Excel 活頁簿

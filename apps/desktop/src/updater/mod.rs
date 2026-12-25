@@ -1,11 +1,11 @@
-//! The in-app updater, a client of 简记PDF's release service (https://github.com/zhong228/release), ported
+//! The in-app updater, a client of 简极Office's release service (https://github.com/zhong228/release), ported
 //! from Hex's (`zhong228/hex` `src/updater.rs`, `docs/plans/release-service.md`). One worker polls
 //! the channel's manifest (`<app>/desktop/<channel>.json`) 10 seconds after the first page is up,
 //! then hourly (the dev channel every 10 minutes) or on Check for updates, and decides with the
 //! protocol's client rules (`protocol.rs`). For an install that can replace itself it downloads the
 //! target (at once, or when the person picks Update now with automatic downloads off), checks its
-//! size and SHA-256 against the manifest and its signature (macOS: 简记PDF's notarized Developer
-//! ID; Linux: the release key's signature over the release's SHA256SUMS; Windows: 简记PDF's
+//! size and SHA-256 against the manifest and its signature (macOS: 简极Office's notarized Developer
+//! ID; Linux: the release key's signature over the release's SHA256SUMS; Windows: 简极Office's
 //! Authenticode signature on the release's setup), and stages it. It
 //! installs when the person says (Install updates: when they quit or restart, when asked, or right
 //! away when nothing's unsaved), and never over unsaved work: the quit asks first. Checks go on while an update waits, so a newer release

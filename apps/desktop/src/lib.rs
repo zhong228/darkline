@@ -55,6 +55,8 @@ pub mod media;
 pub mod menu;
 pub mod nav;
 // The offers' queue: the default PDF reader's, then Connect OpenCode's.
+#[cfg(feature = "office")]
+pub mod office;
 #[cfg(feature = "fs")]
 pub mod offers;
 pub mod open_url;

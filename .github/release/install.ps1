@@ -1,5 +1,5 @@
 # Installs @NAME@ on Windows: the desktop app and its CLI, @CLI@, with the release's per-user
-# installer (no administrator), from 简记PDF's release service.
+# installer (no administrator), from 简极Office's release service.
 #
 #   irm @SERVICE@/cli/stable/install-ps1 | iex
 #   & ([scriptblock]::Create((irm @SERVICE@/cli/stable/install-ps1))) -Uninstall
@@ -125,11 +125,12 @@ try {
   }
 
   # The installer for this machine, from SHA256SUMS.
-  $line = Get-Content $sums | Where-Object { $_ -match "^([0-9a-f]{64})\s+\*?($([regex]::Escape($cli))-setup-(.+)-windows-$arch\.exe)$" } | Select-Object -First 1
+  $setupPrefix = "$name-安装版-"
+  $line = Get-Content -Encoding UTF8 $sums | Where-Object { $_ -match "^([0-9a-f]{64})\s+\*?($([regex]::Escape($setupPrefix))(.+)-windows-$arch\.exe)$" } | Select-Object -First 1
   if (-not $line) { Fail "the release at $where has no windows-$arch installer" }
   $null = $line -match "^([0-9a-f]{64})\s+\*?(\S+)$"
   $expected = $Matches[1]; $setupName = $Matches[2]
-  $version = $setupName -replace "^$([regex]::Escape($cli))-setup-", '' -replace "-windows-$arch\.exe$", ''
+  $version = $setupName -replace "^$([regex]::Escape($setupPrefix))", '' -replace "-windows-$arch\.exe$", ''
   Write-Host "Downloading $name $version ($channel) for windows-$arch..."
   try { $setup = Get-ReleaseFile $setupName -url "$service/files/$expected/$setupName" } catch { Fail "could not download $setupName from $where" }
   $actual = (Get-FileHash -Algorithm SHA256 $setup).Hash.ToLowerInvariant()

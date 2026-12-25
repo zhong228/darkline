@@ -23,7 +23,7 @@ pub struct About {
 }
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-/// 简记PDF's wordmark (its press kit's), drawn as vector paths in the text colour.
+/// 简极Office's wordmark (its press kit's), drawn as vector paths in the text colour.
 const WORDMARK: &str = include_str!("../assets/about/jianji-wordmark.svg");
 /// build.rs: name, version and licence of every third-party crate in this build, a crate a line.
 const CRATES: &str = include_str!(concat!(env!("OUT_DIR"), "/acknowledgements.tsv"));
@@ -52,7 +52,7 @@ pub fn close(s: &mut App) {
     s.about.open = false;
 }
 
-/// The menu item's title, "About 简记PDF", in the current language.
+/// The menu item's title, "About 简极Office", in the current language.
 pub fn title() -> &'static str {
     static TITLES: Mutex<Vec<(reader_i18n::Language, &'static str)>> = Mutex::new(Vec::new());
     let lang = reader_i18n::Language::current();

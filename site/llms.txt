@@ -1,14 +1,14 @@
-# 简记PDF
+# 简极Office
 
-> 简记PDF is a free, open source (MIT / Apache-2.0), local-first PDF viewer, editor, CLI, and MCP server built in Rust by 简记PDF. It runs on macOS, Windows, Linux, and in the browser via WebAssembly with zero document uploads, zero accounts, zero ads, and no built-in AI features.
+> 简极Office is a free, open source (MIT / Apache-2.0), local-first PDF viewer, editor, CLI, and MCP server built in Rust by 简极Office. It runs on macOS, Windows, Linux, and in the browser via WebAssembly with zero document uploads, zero accounts, zero ads, and no built-in AI features.
 
-简记PDF is engineered headless-first around shared Rust crates (`reader-core`, `reader-ops`, `reader-ocr`, `reader-export`). Every interactive capability in the desktop and web app—including in-place content-stream text editing, permanent verified redaction, offline on-device OCR, annotations, AcroForms, signatures, page assembly, document comparison, and structured export to Markdown, Word, and Excel—is also exposed through 80 `jianji` CLI commands and a built-in local Model Context Protocol (MCP) server.
+简极Office is engineered headless-first around shared Rust crates (`reader-core`, `reader-ops`, `reader-ocr`, `reader-export`). Every interactive capability in the desktop and web app—including in-place content-stream text editing, permanent verified redaction, offline on-device OCR, annotations, AcroForms, signatures, page assembly, document comparison, and structured export to Markdown, Word, and Excel—is also exposed through 80 `jianji` CLI commands and a built-in local Model Context Protocol (MCP) server.
 
 ## Product & Feature Guides
 
-- [简记PDF Home & Downloads](%SITE_URL%/): desktop downloads for macOS, Windows, and Linux, terminal install scripts, and platform overview
+- [简极Office Home & Downloads](%SITE_URL%/): desktop downloads for macOS, Windows, and Linux, terminal install scripts, and platform overview
 <!--app-->
-- [简记PDF Web App](%SITE_URL%/app/): run 简记PDF locally in your browser via WebAssembly with zero uploads
+- [简极Office Web App](%SITE_URL%/app/): run 简极Office locally in your browser via WebAssembly with zero uploads
 <!--/app-->
 - [Complete Feature Hub](%SITE_URL%/features/): full breakdown of rendering, Read Mode, editing, markup, forms, redaction, OCR, export, 3D models, compare, CLI, MCP, and platform support
 - [Edit PDF Locally](%SITE_URL%/edit-pdf/): direct PDF content-stream text editing preserving embedded fonts, forms, signatures, annotations, and page organization
@@ -20,12 +20,12 @@
 
 ## Full Documentation & Machine-Readable Index
 
-- [Complete Plain-Text Reference (llms-full.txt)](%SITE_URL%/llms-full.txt): self-contained documentation of 简记PDF's capabilities, platforms, CLI commands, MCP setup, security model, and install links
+- [Complete Plain-Text Reference (llms-full.txt)](%SITE_URL%/llms-full.txt): self-contained documentation of 简极Office's capabilities, platforms, CLI commands, MCP setup, security model, and install links
 - [Downloads & Guides as Markdown (index.md)](%SITE_URL%/index.md): clean Markdown companion listing all desktop downloads, install commands, and page links
 - [XML Sitemap](%SITE_URL%/sitemap.xml): canonical URL index for search and indexing engines
 - [Source Code on GitHub](https://github.com/zhong228/jianji.PDF): Rust workspace source code, issues, releases, and MIT / Apache-2.0 licensing
 
 ## Optional
 
-- [简记PDF](https://github.com/zhong228): maker of 简记PDF (简记PDF Innovations, Inc.)
+- [简极Office](https://github.com/zhong228): maker of 简极Office (简极Office Innovations, Inc.)
 - [Contact](mailto:help@github.com/zhong228): support and privacy inquiries

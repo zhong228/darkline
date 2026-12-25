@@ -1541,7 +1541,7 @@ about-crates = { $count ->
 # The way back from Acknowledgements; also Settings' About page, in its list of pages and over it.
 about-back = About
 
-## Updates: the app looks for a new version on 简记PDF's release service, downloads it, and installs it when the person restarts. $app is the app's name, $version a version ("0.2.0", "0.0.0-dev-45").
+## Updates: the app looks for a new version on 简极Office's release service, downloads it, and installs it when the person restarts. $app is the app's name, $version a version ("0.2.0", "0.0.0-dev-45").
 
 # Menu item (macOS: the app menu, after About; elsewhere File) and Settings button: look for a new version now.
 check-for-updates = Check for updates
@@ -5083,3 +5083,6 @@ scan-edit-done = Replaced { $count ->
 }.
 scan-edit-font = Font family (e.g. SimSun, Microsoft YaHei)
 scan-edit-size = Size (pt, blank = match original)
+
+office-new-doc = New Word Document
+office-new-sheet = New Excel Workbook

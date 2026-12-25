@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publishes 简记PDF's desktop and cli artifacts to 简记PDF's release service
+# Publishes 简极Office's desktop and cli artifacts to 简极Office's release service
 # (https://github.com/zhong228/release) using the job's GitHub OIDC token, through its shared client,
 # vendored as release-client.sh (as Hex's is), so nothing fetched at run time executes here.
 #
@@ -38,10 +38,10 @@ targets() {
       echo "linux-arm64-deb=$CLI-$v-linux-arm64.deb"
       echo "linux-x64-rpm=$CLI-$v-linux-x64.rpm"
       echo "linux-arm64-rpm=$CLI-$v-linux-arm64.rpm"
-      echo "windows-x64-setup=$CLI-setup-$v-windows-x64.exe"
-      echo "windows-arm64-setup=$CLI-setup-$v-windows-arm64.exe"
-      echo "windows-x64-portable=$CLI-$v-windows-x64-portable.exe"
-      echo "windows-arm64-portable=$CLI-$v-windows-arm64-portable.exe"
+      echo "windows-x64-setup=$NAME-安装版-$v-windows-x64.exe"
+      echo "windows-arm64-setup=$NAME-安装版-$v-windows-arm64.exe"
+      echo "windows-x64-portable=$NAME-便携版-$v-windows-x64.exe"
+      echo "windows-arm64-portable=$NAME-便携版-$v-windows-arm64.exe"
       ;;
     cli)
       echo "macos-arm64=$CLI-$v-darwin-arm64.tar.gz"

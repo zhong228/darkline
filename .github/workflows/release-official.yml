@@ -37,4 +37,4 @@ jobs:
       - name: Publish official release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "${{ github.ref_name }}" dist/* --repo zhong228/jianji.PDF --title "简记PDF ${{ github.ref_name }}" --generate-notes
+        run: gh release create "${{ github.ref_name }}" dist/* --repo zhong228/jianji.PDF --title "简极Office ${{ github.ref_name }}" --generate-notes

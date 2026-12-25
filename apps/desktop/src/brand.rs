@@ -3,7 +3,7 @@
 //! AGENTS.md before renaming.
 
 /// Display name: window title, app menu, bundle name.
-pub const NAME: &str = "简记PDF";
+pub const NAME: &str = "简极Office";
 
 /// Reverse-DNS identifier: the macOS bundle identifier, the Linux app id (Wayland `app_id`,
 /// X11 `WM_CLASS`, the .desktop file and icon names), and the folder id for config, state and
@@ -19,7 +19,7 @@ pub const WEBSITE: &str = "https://github.com/zhong228/jianji.PDF";
 pub const SOURCE: &str = "https://github.com/zhong228/jianji.PDF";
 
 /// Who makes it, as About's foot names it, and where its wordmark goes.
-pub const MAKER: &str = "简记PDF";
+pub const MAKER: &str = "简极Office";
 pub const MAKER_URL: &str = "https://github.com/zhong228";
 
 /// ASCII identifier used by the update protocol (which only accepts lowercase letters,

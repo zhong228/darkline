@@ -1,6 +1,6 @@
 //! PP-OCR's model files through the C interface: the four the Windows app fetches (PP-OCRv6
 //! small's detection and recognition, each `.onnx` and `.yml`), where each goes, where it comes
-//! from (简记PDF's release service, addressed by its SHA-256) and that a download that isn't the
+//! from (简极Office's release service, addressed by its SHA-256) and that a download that isn't the
 //! pinned bytes is refused before the app moves it into place. A photo the draft's manifest can't
 //! name isn't added.
 

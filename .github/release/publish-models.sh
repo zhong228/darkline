@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # publish-models.sh <artifact> <dist-dir>: verifies a prepared model artifact
-# against models/<kind>/manifest.tsv and publishes it to 简记PDF's release
+# against models/<kind>/manifest.tsv and publishes it to 简极Office's release
 # service (https://github.com/zhong228/release) with the job's GitHub OIDC token.
 #
 #   publish-models.sh ocr-models "$RUNNER_TEMP/in/models-ocr-models"

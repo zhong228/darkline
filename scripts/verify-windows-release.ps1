@@ -4,7 +4,7 @@
 # command and checks it's gone. scripts/release-windows.sh runs it in CI (CI=true, a runner's
 # profile) or when READER_VERIFY_INSTALL=1 asks.
 #
-#   scripts/verify-windows-release.ps1 -Setup <cli>-setup-<v>-windows-x64.exe -Version 0.1.0 -Name <Name> -Id <BUNDLE_ID> -CliName <cli>
+#   scripts/verify-windows-release.ps1 -Setup <name>-安装版-<v>-windows-x64.exe -Version 0.1.0 -Name <Name> -Id <BUNDLE_ID> -CliName <cli>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string]$Setup,

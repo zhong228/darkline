@@ -66,6 +66,14 @@ const TABS: &[Tab] = &[
         Group { name: "扫描与识别", ids: &["scan", "recognize-page", "rescan-pages", "stop-scanning"] },
         Group { name: "点字编辑", ids: &["scan-edit"] },
     ]},
+    #[cfg(feature = "office")]
+    Tab { name: "文档", groups: &[
+        Group { name: "Word 文档", ids: &["office-new-doc"] },
+    ]},
+    #[cfg(feature = "office")]
+    Tab { name: "表格", groups: &[
+        Group { name: "Excel 表格", ids: &["office-new-sheet"] },
+    ]},
 ];
 
 pub(crate) const RIBBON_H: f32 = 128.0;
@@ -73,6 +81,8 @@ pub(crate) const RIBBON_H: f32 = 128.0;
 /// Icons for commands whose entry in `commands.rs` has no tool icon, so every ribbon tile has one.
 fn fallback_icon(id: &str) -> Option<&'static Icon> {
     Some(match id {
+        "office-new-doc" => &ic::FILE_DOCUMENT,
+        "office-new-sheet" => &ic::GRID_PLUS,
         "copy-text-box" => &ic::OUTLINE_COPY,
         "edit-text-box" => &ic::EDIT,
         "remove-last-mark" => &ic::OUTLINE_UNDO,

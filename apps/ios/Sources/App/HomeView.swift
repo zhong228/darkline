@@ -488,7 +488,7 @@ struct HomeEmpty<Content: View>: View {
     }
 }
 
-/// 简记PDF's wordmark, 64 points wide in the text colour, dimmed; it links to the maker. Its link
+/// 简极Office's wordmark, 64 points wide in the text colour, dimmed; it links to the maker. Its link
 /// is 44 points tall.
 private struct Signature: View {
     static let height: CGFloat = 44

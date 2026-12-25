@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # render-install.sh <out>: writes the install script named like <out> (install.sh or install.ps1,
 # beside this) with the product's
-# names, its folder on 简记PDF's release service (release-service.sh publishes there), its GitHub
+# names, its folder on 简极Office's release service (release-service.sh publishes there), its GitHub
 # repository (GITHUB_REPOSITORY, else the origin remote) and, when
 # .github/release/signing.pub exists, the release key it checks SHA256SUMS.sig (OpenSSL) and
 # SHA256SUMS.sshsig (ssh-keygen) with.
@@ -20,8 +20,16 @@ if [ -f "$release/signing.pub" ]; then
   [ "${#ssh}" = 68 ] || die "signing.pub is not an ed25519 key."
 fi
 service="https://github.com/zhong228/release/$(printf '%s' "$NAME" | tr '[:upper:]' '[:lower:]')"
-sed -e "s|@NAME@|$NAME|g" -e "s|@ID@|$ID|g" -e "s|@CLI@|$CLI|g" -e "s|@REPO@|$repo|g" -e "s|@SERVICE@|$service|g" \
-  -e "s|@SIGNING_KEY@|$key|g" -e "s|@SSH_KEY@|$ssh|g" \
-  "$release/$(basename "$1")" > "$1.next"
+if [ "${1##*.}" = ps1 ]; then
+  # Windows PowerShell 5.1 reads UTF-8 scripts as ANSI without a BOM; our filenames are Chinese.
+  printf '\xEF\xBB\xBF' > "$1.next"
+  sed -e "s|@NAME@|$NAME|g" -e "s|@ID@|$ID|g" -e "s|@CLI@|$CLI|g" -e "s|@REPO@|$repo|g" -e "s|@SERVICE@|$service|g" \
+    -e "s|@SIGNING_KEY@|$key|g" -e "s|@SSH_KEY@|$ssh|g" \
+    "$release/$(basename "$1")" >> "$1.next"
+else
+  sed -e "s|@NAME@|$NAME|g" -e "s|@ID@|$ID|g" -e "s|@CLI@|$CLI|g" -e "s|@REPO@|$repo|g" -e "s|@SERVICE@|$service|g" \
+    -e "s|@SIGNING_KEY@|$key|g" -e "s|@SSH_KEY@|$ssh|g" \
+    "$release/$(basename "$1")" > "$1.next"
+fi
 chmod 755 "$1.next"
 mv "$1.next" "$1"

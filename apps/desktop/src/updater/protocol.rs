@@ -1,4 +1,4 @@
-//! The client rules of the 简记PDF release protocol (`zhong228/release`, `docs/protocol.md`,
+//! The client rules of the 简极Office release protocol (`zhong228/release`, `docs/protocol.md`,
 //! schema 1) as pure functions: lenient manifest parsing and the update decision. Hex's
 //! (`zhong228/hex` `src/updater/protocol.rs`), unchanged but for its tests' paths. Versions are
 //! never compared: the channel's current release is the build to run. `tests/release-protocol`

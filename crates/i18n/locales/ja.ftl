@@ -3149,3 +3149,6 @@ scan-edit-done = Replaced { $count ->
 }.
 scan-edit-font = Font family (e.g. SimSun, Microsoft YaHei)
 scan-edit-size = Size (pt, blank = match original)
+
+office-new-doc = 新しい Word 文書
+office-new-sheet = 新しい Excel ブック

@@ -1180,6 +1180,15 @@ fn table() -> Vec<Command> {
     for (n, set) in (0u8..).zip(SET_COLOUR) {
         list.push(Command { title: Title::Colour(n), ..key(Global, Msg::EMPTY, Keys::NONE, set).listed() });
     }
+    #[cfg(feature = "office")]
+    {
+        list.push(plain("File", msg::OFFICE_NEW_DOC, |_, _| {
+            let _ = crate::office::open(crate::office::Kind::Doc);
+        }).id_("office-new-doc"));
+        list.push(plain("File", msg::OFFICE_NEW_SHEET, |_, _| {
+            let _ = crate::office::open(crate::office::Kind::Sheet);
+        }).id_("office-new-sheet"));
+    }
     list
 }
 

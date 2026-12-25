@@ -1,6 +1,6 @@
-# 简记PDF — Complete Reference Documentation
+# 简极Office — Complete Reference Documentation
 
-> 简记PDF is a free, open source (MIT / Apache-2.0), local-first PDF viewer, editor, headless CLI, and Model Context Protocol (MCP) server built in Rust by 简记PDF Innovations, Inc. It runs natively on macOS, Windows, and Linux and locally in the browser via WebAssembly. No account, no subscription, no ads, no analytics SDKs, no document uploads, and no built-in AI features.
+> 简极Office is a free, open source (MIT / Apache-2.0), local-first PDF viewer, editor, headless CLI, and Model Context Protocol (MCP) server built in Rust by 简极Office Innovations, Inc. It runs natively on macOS, Windows, and Linux and locally in the browser via WebAssembly. No account, no subscription, no ads, no analytics SDKs, no document uploads, and no built-in AI features.
 
 - Website: %SITE_URL%/
 <!--app-->
@@ -9,7 +9,7 @@
 - Source Repository: https://github.com/zhong228/jianji.PDF
 - License: MIT OR Apache-2.0
 - Current Release Version: 1.4.0
-- Maker: 简记PDF Innovations, Inc. (https://github.com/zhong228)
+- Maker: 简极Office Innovations, Inc. (https://github.com/zhong228)
 - Contact: help@github.com/zhong228
 
 ---
@@ -17,8 +17,8 @@
 ## 1. Core Principles
 
 1. **Free and open source forever**: Every feature—text editing, permanent redaction, offline OCR, Word/Excel/Markdown export, document comparison, certificate signatures, the 80 command CLI, and the MCP server—is included under `MIT OR Apache-2.0`. No paywalls, no watermarks, no accounts.
-2. **100% local-first**: Opening, rendering, searching, editing, annotating, filling forms, signing, redacting, scanning, OCR, and exporting execute strictly on the user's device in Rust or in-tab WebAssembly. 简记PDF has no cloud PDF-processing backend.
-3. **Zero built-in AI bloat**: 简记PDF has no built-in chat sidebar, no summarizer, and makes zero remote AI model calls.
+2. **100% local-first**: Opening, rendering, searching, editing, annotating, filling forms, signing, redacting, scanning, OCR, and exporting execute strictly on the user's device in Rust or in-tab WebAssembly. 简极Office has no cloud PDF-processing backend.
+3. **Zero built-in AI bloat**: 简极Office has no built-in chat sidebar, no summarizer, and makes zero remote AI model calls.
 4. **First-class agent & developer automation**: Built headless-first around shared Rust crates (`reader-core`, `reader-ops`, `reader-ocr`, `reader-export`, `reader-mcp`). Everything the app can do is available via the `jianji` CLI with versioned JSON schemas (`reader.<name>/1`) and via an opt-in local MCP server (`jianji mcp` or desktop `--mcp`) for OpenCode, Claude Desktop, Cursor, Codex, or custom MCP clients.
 
 ---
@@ -76,7 +76,7 @@
 - Horizontal or vertical tabs (Settings, the command palette, or Ctrl/Cmd+Shift+V), with named, coloured, collapsible tab groups; Duplicate tab in the tab context menu opens the same file again in a separate tab; Split View side by side or stacked.
 - Dark pages: light text on dark paper for reading, photos keep their colours, saving and printing use the original.
 - A touch reader for phone browsers with a selection loupe and inline form filling.
-- Open PDFs reload when another app rewrites or replaces them. With unsaved changes, 简记PDF asks first (Save a copy, Save anyway, Discard changes).
+- Open PDFs reload when another app rewrites or replaces them. With unsaved changes, 简极Office asks first (Save a copy, Save anyway, Discard changes).
 - Drawing tools: freehand, line, arrow, rectangle and ellipse, line width 1 to 8 pt, Shift snapping (an ellipse becomes a circle), a rotate handle, and end handles for lines and arrows (`jianji annotate move --rotate DEG` or `--start X,Y --end X,Y`).
 - Local plugins (`plugin.toml`) run on isolated workers with explicit capability grants and no network access; they add commands, sidebar panels, tools, selection actions, exports, page lenses, overlays and vector stamps (`jianji plugin`).
 
@@ -109,7 +109,7 @@
 - **Linux**: local open-source Apache-2.0 PP-OCR models via `rten` (~31 MB, downloaded once from `github.com/zhong228/release/jianji/files/` the first time a scanned page is viewed, SHA-256 verified; models a package includes are used as they are).
 - **Android**: local PP-OCR models downloaded once on first camera scan, SHA-256 verified.
 - **Browser (WebAssembly)**: standalone on-demand `ocr-wasm` worker compiled with `opt-level = 3` for WASM SIMD128; never bundled into initial page load; loads only when a scanned page is viewed (a PDF with its own text fetches nothing), and its model download can be cancelled; verifies model SHA-256 hashes; runs in two cancellable stages (detection then recognition) inside the tab.
-- 简记PDF never contacts Hugging Face or third-party model hosts.
+- 简极Office never contacts Hugging Face or third-party model hosts.
 - Includes local scanner capture (`jianji scan` via Image Capture on macOS, SANE on Linux, or network scanners) with deskew, crop, auto-orientation, blank-page filtering, lossless JBIG2 for B&W / JPEG for colour, and OCR.
 
 ### Structured Export & Document Compare
@@ -172,7 +172,7 @@ printf '%s\n' '{"id":"1","args":["info","a.pdf"]}' '{"id":"2","args":["text","a.
 Page: %SITE_URL%/cli-mcp/
 
 ### Mode A: Headless Stdio MCP (`jianji mcp`)
-Serves 简记PDF's document and CLI tools over JSON-RPC on stdio. Tool definitions and input schemas are generated directly from the CLI parser so they never drift.
+Serves 简极Office's document and CLI tools over JSON-RPC on stdio. Tool definitions and input schemas are generated directly from the CLI parser so they never drift.
 - `--root DIR` (repeatable): restricts file reads and writes to specified directories (defaults to client roots or current working directory; pass `--allow-any-path` to remove confinement).
 - `--password-file PATH`: reads encrypted PDF password from the first line of a local file so secrets never pass through model prompts.
 - `--allow-any-scanner`: opt-in flag to permit network scanner addresses beyond `scan_devices` discovery (off by default).
@@ -191,12 +191,12 @@ Example `mcpServers` JSON config (OpenCode, Claude Desktop, Cursor):
 ```
 
 ### Mode B: Live Desktop Bridge (`--mcp`)
-Enable in 简记PDF Desktop under **Settings -> Agents** (off by default), then configure your agent to invoke the desktop executable with `--mcp`. It relays over a local Unix socket / Windows named pipe strictly on loopback so agents can inspect open tabs, read, search, navigate, highlight, edit, undo, and save in the live app.
+Enable in 简极Office Desktop under **Settings -> Agents** (off by default), then configure your agent to invoke the desktop executable with `--mcp`. It relays over a local Unix socket / Windows named pipe strictly on loopback so agents can inspect open tabs, read, search, navigate, highlight, edit, undo, and save in the live app.
 
 Example TOML config (Codex):
 ```toml
 [mcp_servers.jianji]
-command = "/Applications/简记PDF.app/Contents/MacOS/简记PDF"
+command = "/Applications/简极Office.app/Contents/MacOS/简极Office"
 args = ["--mcp"]
 ```
 
@@ -209,7 +209,7 @@ Pages: %SITE_URL%/security/ and %SITE_URL%/privacy/
 - **Zero document uploads**: All PDF processing runs locally. No account, no ads, no analytics SDKs, no crash-report uploads, no cookies.
 - **Strict Content Security Policy**: Static site and web app enforce `frame-ancestors 'none'` and disallow external trackers/scripts/CDNs.
 - **Untrusted PDF hardening**: External links restricted to `https`, `http`, `mailto`; remote media never fetched silently; form submission restricted to public `https` with full payload preview and confirmation; embedded PDF scripts inspectable statically via `jianji scripts` without execution.
-- **Optional Google Drive (browser app)**: Zero Google scripts loaded unless opened from Google Drive or via Save as (Drive). Requests only per-file `drive.file` and `drive.install` scopes. PDFs and OAuth tokens travel directly between browser and Google (never 简记PDF). Access token lives strictly in page memory (~1 hour) and is never written to `localStorage` or disk.
+- **Optional Google Drive (browser app)**: Zero Google scripts loaded unless opened from Google Drive or via Save as (Drive). Requests only per-file `drive.file` and `drive.install` scopes. PDFs and OAuth tokens travel directly between browser and Google (never 简极Office). Access token lives strictly in page memory (~1 hour) and is never written to `localStorage` or disk.
 - **Update & enterprise controls**: Desktop updates are signed and SHA-256 verified. Disable update checks via `READER_DISABLE_UPDATES=1` or the enterprise `DisableUpdates` policy (macOS and Windows).
 
 ---

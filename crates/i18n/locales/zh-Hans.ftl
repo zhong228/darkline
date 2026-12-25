@@ -3123,3 +3123,6 @@ scan-edit-done = 已替换 { $count ->
 }。
 scan-edit-font = 字体（如 宋体、SimSun、Microsoft YaHei）
 scan-edit-size = 字号（磅，留空=与原字一致）
+
+office-new-doc = 新建 Word 文档
+office-new-sheet = 新建 Excel 表格

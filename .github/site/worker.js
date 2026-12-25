@@ -1,4 +1,4 @@
-// Serves 简记PDF's content-addressed browser WebAssembly module from R2 on the
+// Serves 简极Office's content-addressed browser WebAssembly module from R2 on the
 // same origin (`/jianji/app/wasm/<sha256>/app_bg.wasm`), bypassing Workers Static
 // Assets' 25 MiB per-file limit while keeping every other asset on Static Assets.
 //

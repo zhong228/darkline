@@ -5,7 +5,7 @@
 # here. Local change: the manifest fallback and the verification downloads also retry connection
 # resets (--retry-all-errors): run 47353263009 lost its cli publish to one (curl 92, an HTTP/2
 # stream not closed cleanly) after desktop had published.
-# The 简记PDF release service client, served at https://github.com/zhong228/release/client.sh.
+# The 简极Office release service client, served at https://github.com/zhong228/release/client.sh.
 # Runs in a GitHub Actions job with `permissions: id-token: write`; needs bash,
 # curl, jq, split and sha256sum (or shasum). See docs/publishing.md.
 #

@@ -6,7 +6,7 @@
 #   crates/ocr/scripts/fetch-models.sh --fp16     # FP16 wire variants (about 26 MB)
 #
 # All the models are Apache-2.0 PaddlePaddle official ONNX exports, with deterministic FP16
-# wire variants of the same weights for --fp16, served from 简记PDF's release service. The
+# wire variants of the same weights for --fp16, served from 简极Office's release service. The
 # .yml configuration is shared by both modes; only the .onnx weights differ.
 set -e
 DIR="${READER_OCR_MODELS:-$HOME/.cache/reader-ocr/models}"

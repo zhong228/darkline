@@ -1,4 +1,4 @@
-# 简记PDF
+# 简极Office
 
 A free, native PDF reader built in Rust on [Rune](https://github.com/zhong228/rune): fast rendering, tabs, text selection and search, OCR for scans and images, page editing, markup, forms and signatures. Everything it does is also a command (`jianji`), for scripts and agents. No AI features.
 

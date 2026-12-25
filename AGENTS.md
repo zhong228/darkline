@@ -43,7 +43,7 @@
 
 ## Naming
 
-The product's name is **简记PDF**, and it appears only in these places:
+The product's name is **简极Office**, and it appears only in these places:
 
 1. `apps/desktop/src/brand.rs`: `NAME` (window title, app menu, bundle and package names) and
    `BUNDLE_ID` (macOS bundle identifier, Linux app id, and the folder id for config, state and
