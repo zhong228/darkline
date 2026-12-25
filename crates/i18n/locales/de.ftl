@@ -3351,5 +3351,8 @@ scan-edit-not-applied = Could not replace the text.
 scan-edit-not-applied-because = Could not replace: { $error }
 scan-edit-not-found = “{ $text }” was not recognised on this page.
 scan-edit-done = Replaced { $count ->
+  [one] 1 occurrence
+ *[other] { $count } occurrences
+}.
 scan-edit-font = Font family (e.g. SimSun, Microsoft YaHei)
 scan-edit-size = Size (pt, blank = match original)
