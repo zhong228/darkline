@@ -24,7 +24,10 @@ jobs:
         run: bash scripts/release-windows.sh dist
       - name: Trim
         shell: bash
-        run: rm -f dist/install.sh dist/install.ps1
+        run: |
+          rm -f dist/install.sh dist/install.ps1
+          grep -v 'install\.' dist/SHA256SUMS > dist/SHA256SUMS.new
+          mv dist/SHA256SUMS.new dist/SHA256SUMS
       - name: Upload build artifacts
         uses: actions/upload-artifact@v6
         with:

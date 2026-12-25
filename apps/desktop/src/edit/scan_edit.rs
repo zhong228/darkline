@@ -406,8 +406,9 @@ fn sample_paper(s: &App, page: usize, rect: [f64; 4]) -> [f64; 3] {
     let (cx, cy) = ((rect[0] + rect[2]) * 0.5 * rs, (rect[1] + rect[3]) * 0.5 * rs);
     let (x0, x1, y0, y1) = (rect[0] * rs, rect[2] * rs, rect[1] * rs, rect[3] * rs);
     let (mut sum, mut n) = ([0.0_f64; 3], 0_u64);
+    let want_q = reader_core::TileKey::quantize(tab.view.layout.zoom * s.scale);
     for (key, shown) in &s.tiles {
-        if key.page as usize != page { continue; }
+        if key.page as usize != page || key.scale_q != want_q { continue; }
         let Some(px) = shown.px.as_ref() else { continue };
         let (sx, sy) = (shown.x as f64, shown.y as f64);
         if cx < sx || cx >= sx + shown.w as f64 || cy < sy || cy >= sy + shown.h as f64 { continue; }
@@ -450,8 +451,9 @@ fn sample_ink(s: &App, page: usize, rect: [f64; 4]) -> ([f64; 3], f64) {
     let (cx, cy) = ((rect[0] + rect[2]) * 0.5 * rs, (rect[1] + rect[3]) * 0.5 * rs);
     let (x0, x1, y0, y1) = (rect[0] * rs, rect[2] * rs, rect[1] * rs, rect[3] * rs);
     let (mut sum, mut n, mut dark, mut total) = ([0.0_f64; 3], 0_u64, 0_u64, 0_u64);
+    let want_q = reader_core::TileKey::quantize(tab.view.layout.zoom * s.scale);
     for (key, shown) in &s.tiles {
-        if key.page as usize != page { continue; }
+        if key.page as usize != page || key.scale_q != want_q { continue; }
         let Some(px) = shown.px.as_ref() else { continue };
         let (sx, sy) = (shown.x as f64, shown.y as f64);
         if cx < sx || cx >= sx + shown.w as f64 || cy < sy || cy >= sy + shown.h as f64 { continue; }
