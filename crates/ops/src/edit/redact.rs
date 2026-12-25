@@ -1371,7 +1371,11 @@ fn paint_image(img: &RedactImage, areas: &[[f64; 4]], fill: ImageFill) -> Option
                         continue;
                     }
                     let (a, b) = (above[p], below[p]);
-                    let sample = |r: i32| -> &[u8] { &data[(r as usize * w + x) * ch..][..bands] };
+                    // Copy the clean pixel so the immutable read does not overlap the write below.
+                    let sample = |r: i32| -> [u8; 3] {
+                        let o = (r as usize * w + x) * ch;
+                        [data[o], data.get(o + 1).copied().unwrap_or(0), data.get(o + 2).copied().unwrap_or(0)]
+                    };
                     let i = p * ch;
                     for c in 0..bands {
                         let v = match (a >= 0, b < h as i32) {
