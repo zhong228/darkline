@@ -1566,23 +1566,36 @@ pub fn flatten_annotations(d: &mut EditDoc, pages: Option<&[usize]>) -> Result<u
     }
     let mut flattened = 0usize;
     for &page in &list {
-        let pr = d.page(page)?;
-        let annots: Vec<Ref> = d
-            .dget(&d.get_dict(pr).unwrap_or_default(), b"Annots")
-            .and_then(|a| a.as_array().cloned())
-            .unwrap_or_default()
-            .iter()
-            .filter_map(|o| o.as_ref())
-            .collect();
-        let targets: Vec<Ref> = annots
-            .iter()
-            .copied()
-            .filter(|r| d.get_dict(*r).is_some_and(|a| is_flattenable_subtype(&a)))
-            .collect();
-        if targets.is_empty() {
-            continue;
-        }
-        let target_set: HashSet<Ref> = targets.iter().copied().collect();
+        flattened += flatten_page_annots(d, page, None)?;
+    }
+    Ok(flattened)
+}
+
+/// Bake one annotation's normal appearance into `page`'s content and remove the annotation,
+/// so it becomes part of the page itself (no annotation object left to edit in any PDF reader).
+pub fn flatten_one(d: &mut EditDoc, page: usize, target: Ref) -> Result<bool> {
+    Ok(flatten_page_annots(d, page, Some(target))? > 0)
+}
+
+fn flatten_page_annots(d: &mut EditDoc, page: usize, only: Option<Ref>) -> Result<usize> {
+    let pr = d.page(page)?;
+    let annots: Vec<Ref> = d
+        .dget(&d.get_dict(pr).unwrap_or_default(), b"Annots")
+        .and_then(|a| a.as_array().cloned())
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|o| o.as_ref())
+        .collect();
+    let targets: Vec<Ref> = annots
+        .iter()
+        .copied()
+        .filter(|r| d.get_dict(*r).is_some_and(|a| is_flattenable_subtype(&a) && only.is_none_or(|o| o == *r)))
+        .collect();
+    if targets.is_empty() {
+        return Ok(0);
+    }
+    let mut flattened = 0usize;
+    let target_set: HashSet<Ref> = targets.iter().copied().collect();
         let mut remove: HashSet<Ref> = target_set.clone();
         for &r in &targets {
             if let Some(popup) = d.get_dict(r).and_then(|a| a.get(b"Popup").and_then(Obj::as_ref)) {
@@ -1641,8 +1654,7 @@ pub fn flatten_annotations(d: &mut EditDoc, pages: Option<&[usize]>) -> Result<u
             add_content(d, &mut pd, content.as_bytes(), false);
             d.set(pr, Obj::Dict(pd));
         }
-        remove_annots(d, pr, &remove)?;
-    }
+    remove_annots(d, pr, &remove)?;
     Ok(flattened)
 }
 

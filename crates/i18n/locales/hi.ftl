@@ -1870,6 +1870,8 @@ stamps-cant-use = { $name } का उपयोग नहीं किया ज
 stamps-cant-keep = स्टांप नहीं रखा जा सकता: { $error }
 stamps-turn = 90° घुमाएँ
 stamps-opacity-menu = अपारदर्शिता…
+stamps-flatten-here = यहाँ डालें (समतल, संपादन योग्य नहीं)
+
 stamps-save-mine = मेरे स्टांप में सहेजें
 stamps-repeat-all = सभी पृष्ठों पर दोहराएँ
 stamps-apply-all = सभी पृष्ठों पर लागू करें…

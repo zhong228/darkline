@@ -1790,6 +1790,8 @@ stamps-cant-use = 「{ $name }」を使用できません：{ $error }
 stamps-cant-keep = スタンプを保存できません：{ $error }
 stamps-turn = 90°回転
 stamps-opacity-menu = 不透明度…
+stamps-flatten-here = ここに挿入（平坦化して編集不可）
+
 stamps-save-mine = マイスタンプに保存
 stamps-repeat-all = すべてのページに繰り返す
 stamps-apply-all = すべてのページに適用…

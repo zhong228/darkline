@@ -496,6 +496,7 @@ impl Session {
             // Flattening writes the pages' content and takes their widgets away.
             Op::FlattenForm { pages: p } => p.clone().map_or_else(every, pages),
             Op::Flatten { pages: p, .. } => p.clone().map_or_else(every, pages),
+            Op::FlattenAnnot { page, .. } => vec![whole(*page)],
             Op::Impose { .. } | Op::RemoveWatermarks { .. } => every(),
             Op::ExpandPages { pages: p, .. } => pages(p.clone()),
             Op::HeaderFooter { spec } => spec.pages.clone().map_or_else(every, pages),

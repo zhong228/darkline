@@ -149,6 +149,14 @@ pub struct State {
     hover: Option<usize>,
     /// WPS-style whole-page text edit mode.
     pub mode: Option<PageEdit>,
+    /// Set when a box is picked so `app::poll` moves keyboard focus to the inline field.
+    pub focus_inline: bool,
+}
+
+/// Whether a scan-edit text field is active and should receive typing keys.
+pub fn typing(s: &App) -> bool {
+    s.edit.scan_edit.picked.is_some()
+        || s.edit.scan_edit.mode.as_ref().is_some_and(|m| m.active)
 }
 
 /// Convert the OCR box height to a matching point size. OCR boxes include leading and padding,
@@ -623,6 +631,7 @@ pub fn on_drag(s: &mut App, page: usize, pt: [f64; 2], d: &Drag) -> bool {
                     m.selected = m.boxes.len() - 1;
                     s.edit.scan_edit.page_text = TextEdit::default();
                     s.edit.scan_edit.page_text.focused = true;
+                    s.edit.scan_edit.focus_inline = true;
                     true
                 } else if m.boxes.is_empty() {
                     false
@@ -652,6 +661,7 @@ pub fn on_drag(s: &mut App, page: usize, pt: [f64; 2], d: &Drag) -> bool {
                     te.set_selection(te.text.len(), te.text.len());
                     te.focused = true;
                     s.edit.scan_edit.page_text = te;
+                    s.edit.scan_edit.focus_inline = true;
                     // Only an already selected box arms a move drag on press; a fresh selection
                     // click never moves anything and goes straight to the typing field.
                     if was_active && i == sel {
@@ -662,6 +672,7 @@ pub fn on_drag(s: &mut App, page: usize, pt: [f64; 2], d: &Drag) -> bool {
                 } else {
                     m.active = false;
                     s.edit.scan_edit.page_text.focused = false;
+                    s.edit.scan_edit.focus_inline = false;
                     false
                 }
             }

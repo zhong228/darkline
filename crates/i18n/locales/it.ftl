@@ -1942,6 +1942,8 @@ stamps-cant-use = Impossibile usare { $name }: { $error }
 stamps-cant-keep = Impossibile conservare il timbro: { $error }
 stamps-turn = Ruota di 90°
 stamps-opacity-menu = Opacità…
+stamps-flatten-here = Inserisci qui (appiattito, non modificabile)
+
 stamps-save-mine = Salva nei miei timbri
 stamps-repeat-all = Ripeti su tutte le pagine
 stamps-apply-all = Applica a tutte le pagine…

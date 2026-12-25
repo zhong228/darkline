@@ -1790,6 +1790,8 @@ stamps-cant-use = Tidak dapat menggunakan { $name }: { $error }
 stamps-cant-keep = Stempel tidak dapat disimpan: { $error }
 stamps-turn = Putar 90°
 stamps-opacity-menu = Opasitas…
+stamps-flatten-here = Sisipkan di sini (rata, tidak bisa diedit)
+
 stamps-save-mine = Simpan ke stempel saya
 stamps-repeat-all = Ulangi di semua halaman
 stamps-apply-all = Terapkan ke semua halaman…

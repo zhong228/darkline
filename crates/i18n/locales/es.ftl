@@ -1941,6 +1941,8 @@ stamps-cant-use = No se puede usar { $name }: { $error }
 stamps-cant-keep = No se puede guardar el sello: { $error }
 stamps-turn = Girar 90°
 stamps-opacity-menu = Opacidad…
+stamps-flatten-here = Insertar aquí (acoplar, no editable)
+
 stamps-save-mine = Guardar en mis sellos
 stamps-repeat-all = Repetir en todas las páginas
 stamps-apply-all = Aplicar a todas las páginas…

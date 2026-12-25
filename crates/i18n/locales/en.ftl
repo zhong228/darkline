@@ -1116,6 +1116,8 @@ stamps-cant-keep = Can’t keep the stamp: { $error }
 # A placed stamp's menu and its strip.
 stamps-turn = Turn 90°
 stamps-opacity-menu = Opacity…
+stamps-flatten-here = Insert here (flattened, no longer editable)
+
 stamps-save-mine = Save to my stamps
 stamps-repeat-all = Repeat on all pages
 stamps-apply-all = Apply to all pages…

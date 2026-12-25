@@ -199,6 +199,8 @@ pub enum Op {
     FlattenForm { pages: Option<Vec<usize>> },
     /// Bake form widgets and/or non-link annotations into page content (all pages when `pages` is None).
     Flatten { forms: bool, annotations: bool, pages: Option<Vec<usize>> },
+    /// Bake one annotation (e.g. a stamp) into `page`'s content so nothing remains editable.
+    FlattenAnnot { page: usize, annot: Ref },
     /// True vector Form XObject N-up or saddle-stitch booklet imposition.
     Impose { spec: super::impose::ImposeSpec },
     /// Expand page boxes by [top, right, bottom, left] points, keeping text/vectors intact.
@@ -294,6 +296,7 @@ impl Op {
             Op::SetCalculationOrder { fields } if fields.is_empty() => Some("removing the calculation order"),
             Op::FlattenForm { .. } => Some("flattening form fields"),
             Op::Flatten { .. } => Some("flattening forms and annotations"),
+            Op::FlattenAnnot { .. } => Some("inserting a stamp into the page"),
             Op::Impose { .. } => Some("imposing pages onto sheets"),
             Op::RemoveWatermarks { .. } => Some("removing watermarks"),
             Op::Greyscale { .. } => Some("converting pages to greyscale"),
@@ -383,6 +386,7 @@ impl Op {
             Op::DeleteFields { names } => super::form_author::delete_fields(d, names).map(OpResult::Count),
             Op::FlattenForm { pages } => super::form_author::flatten(d, pages.as_deref()).map(OpResult::Count),
             Op::Flatten { forms, annotations, pages } => super::form_author::flatten_doc(d, *forms, *annotations, pages.as_deref()).map(|(f, a)| OpResult::Count(f + a)),
+            Op::FlattenAnnot { page, annot } => super::form_author::flatten_one(d, *page, *annot).map(|ok| OpResult::Count(usize::from(ok))),
             Op::Impose { spec } => super::impose::impose(d, spec).map(OpResult::Count),
             Op::ExpandPages { pages, add, centre } => super::crop::expand_pages(d, pages, *add, *centre).map(|_| OpResult::None),
             Op::RemoveWatermarks { ids } => super::watermarks::remove_watermarks(d, ids).map(OpResult::Count),

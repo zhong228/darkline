@@ -740,6 +740,11 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     if std::mem::take(&mut s.edit.tb.focus) {
         tx.focus_when_shown("text-box-edit", false);
     }
+    // A picked OCR line's inline editor mounts over the page: move keyboard focus there so
+    // typing edits the words rather than being dropped by the page layer.
+    if std::mem::take(&mut s.edit.scan_edit.focus_inline) {
+        tx.focus_when_shown("scan-edit-inline-input", false);
+    }
     changed |= crate::keymap::alt_menu(s, tx);
     if !s.polled {
         s.polled = true;

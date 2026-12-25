@@ -1790,6 +1790,8 @@ stamps-cant-use = { $name }을(를) 사용할 수 없습니다: { $error }
 stamps-cant-keep = 스탬프를 보관할 수 없습니다: { $error }
 stamps-turn = 90° 회전
 stamps-opacity-menu = 불투명도…
+stamps-flatten-here = 여기에 삽입(병합 후 편집 불가)
+
 stamps-save-mine = 내 스탬프에 저장
 stamps-repeat-all = 모든 페이지에 반복
 stamps-apply-all = 모든 페이지에 적용…

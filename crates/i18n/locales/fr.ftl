@@ -1942,6 +1942,8 @@ stamps-cant-use = Impossible d’utiliser { $name } : { $error }
 stamps-cant-keep = Impossible de conserver le tampon : { $error }
 stamps-turn = Pivoter de 90°
 stamps-opacity-menu = Opacité…
+stamps-flatten-here = Insérer ici (aplatir, non modifiable)
+
 stamps-save-mine = Enregistrer dans mes tampons
 stamps-repeat-all = Répéter sur toutes les pages
 stamps-apply-all = Appliquer à toutes les pages…

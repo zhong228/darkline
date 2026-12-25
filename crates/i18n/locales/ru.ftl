@@ -1972,6 +1972,8 @@ stamps-cant-use = Не удалось использовать { $name }: { $err
 stamps-cant-keep = Не удалось сохранить штамп: { $error }
 stamps-turn = Повернуть на 90°
 stamps-opacity-menu = Непрозрачность…
+stamps-flatten-here = Вставить здесь (сплющить, без редактирования)
+
 stamps-save-mine = Сохранить в мои штампы
 stamps-repeat-all = Повторить на всех страницах
 stamps-apply-all = Применить ко всем страницам…

@@ -679,11 +679,10 @@ pub fn toolbar(s: &App, k: &Kit) -> El {
         lead = lead.children(crate::recovery::receipt(s, k));
         // Reading mode: no tools, no page layout or zoom: Aa, Find and ⋯.
         let reading = tab.reading.on;
-        // The ribbon shows the tools when a document is open. Hide the compact tool group then,
-        // so the same actions aren't drawn twice (once in the ribbon, once below it). Reading mode
-        // has no tools either. What stays in this bar is the page number, zoom, Find and Notes.
-        let ribbon_shows = s.tab().is_some_and(|t| t.error.is_none() && t.doc.is_some());
-        group = Some(if reading || ribbon_shows { (el(), Vec::new()) } else { crate::tools::group(s, k) });
+        // The compact tool group is the person's quick-access toolbar: it stays visible even
+        // with the Ribbon above, so customising it shows the chosen tools right away. Reading
+        // mode has no tools.
+        group = Some(if reading { (el(), Vec::new()) } else { crate::tools::group(s, k) });
         let pct = t::zoom_percent(format_args!("{:.0}", tab.view.zoom() * 100.0));
         if reading {
             trail = trail.child(crate::reading::view::aa_button(s, k));

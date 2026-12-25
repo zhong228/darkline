@@ -1893,6 +1893,8 @@ stamps-cant-use = { $name } kann nicht verwendet werden: { $error }
 stamps-cant-keep = Stempel kann nicht gespeichert werden: { $error }
 stamps-turn = 90° drehen
 stamps-opacity-menu = Deckkraft …
+stamps-flatten-here = Hier einfügen (reduziert, nicht bearbeitbar)
+
 stamps-save-mine = In eigenen Stempeln speichern
 stamps-repeat-all = Auf allen Seiten wiederholen
 stamps-apply-all = Auf alle Seiten anwenden…

@@ -1942,6 +1942,8 @@ stamps-cant-use = Não é possível usar { $name }: { $error }
 stamps-cant-keep = Não é possível manter o carimbo: { $error }
 stamps-turn = Girar 90°
 stamps-opacity-menu = Opacidade…
+stamps-flatten-here = Inserir aqui (achatado, não editável)
+
 stamps-save-mine = Salvar nos meus carimbos
 stamps-repeat-all = Repetir em todas as páginas
 stamps-apply-all = Aplicar a todas as páginas…

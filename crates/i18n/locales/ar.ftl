@@ -2064,6 +2064,8 @@ stamps-cant-use = تعذر استخدام { $name }: { $error }
 stamps-cant-keep = تعذر الاحتفاظ بالختم: { $error }
 stamps-turn = تدوير 90°
 stamps-opacity-menu = العتامة…
+stamps-flatten-here = إدراج هنا (تسطيح غير قابل للتحرير)
+
 stamps-save-mine = حفظ في أختامي
 stamps-repeat-all = تكرار في كل الصفحات
 stamps-apply-all = تطبيق على كل الصفحات…

@@ -572,7 +572,8 @@ pub fn context_menu(s: &mut App, x: f32, y: f32, at: At) -> bool {
     true
 }
 
-/// The picked stamp's menu: Turn 90°, Opacity…, Save to my stamps, Repeat on all pages, Delete.
+/// The picked stamp's menu: Turn 90°, Opacity…, Save to my stamps, Repeat on all pages,
+/// Insert here (flattened into the page), Delete.
 pub fn open_menu_at(s: &mut App, at: At) {
     let Some((_, _, _, p)) = picked(s) else { return };
     let pages = s.tab().and_then(|t| t.doc.as_ref()).map_or(1, |d| d.page_count());
@@ -581,6 +582,7 @@ pub fn open_menu_at(s: &mut App, at: At) {
         .item(Item::new("opacity", t::stamps_opacity_menu()).icon(&ic::SLIDERS))
         .item_if(p.keepable, Item::new("keep", t::stamps_save_mine()).icon(&ic::GRID_PLUS))
         .item_if(pages > 1, Item::new("repeat", t::stamps_repeat_all()).icon(&ic::OUTLINE_COPY))
+        .item(Item::new("flatten", t::stamps_flatten_here()).icon(&ic::FILE_DOCUMENT))
         .group()
         .item(Item::new("delete", t::pages_delete()).icon(&ic::TRASH).shortcut_of("delete-selected").danger())
         .done();
@@ -589,9 +591,23 @@ pub fn open_menu_at(s: &mut App, at: At) {
         "opacity" => s.edit.sp.opacity_open = true,
         "keep" => keep(s),
         "repeat" => repeat_all(s),
+        "flatten" => flatten_here(s),
         "delete" => markup::delete_selected(s),
         _ => {}
     });
+}
+
+/// Bake the picked stamp into the page's content stream and delete its annotation, so it is
+/// permanently part of the page in every PDF reader (like WPS's flatten / insert into page).
+fn flatten_here(s: &mut App) {
+    let Some((page, annot)) = s.edit.mk.picked else { return };
+    let Some(ed) = super::editor(s) else { return };
+    if engine::placed(&ed.doc, annot).is_none() {
+        return;
+    }
+    s.edit.mk.picked = None;
+    s.edit.sp.placing = None;
+    super::apply(s, Op::FlattenAnnot { page, annot });
 }
 
 /// The stamp's opacity slider, under the stamp (its menu's Opacity…, which the menu keys and the

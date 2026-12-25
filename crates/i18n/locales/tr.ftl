@@ -1867,6 +1867,8 @@ stamps-cant-use = { $name } kullanılamıyor: { $error }
 stamps-cant-keep = Kaşe saklanamıyor: { $error }
 stamps-turn = 90° döndür
 stamps-opacity-menu = Opaklık…
+stamps-flatten-here = Buraya ekle (düzleştir, düzenlenemez)
+
 stamps-save-mine = Kaşelerime kaydet
 stamps-repeat-all = Tüm sayfalarda tekrarla
 stamps-apply-all = Tüm sayfalara uygula…

@@ -251,9 +251,10 @@ fn quiet(mut s: rune_kit::ButtonSkin) -> rune_kit::ButtonSkin {
 /// A tool's ▾: its options' trigger, as large a target as the toolbar's other buttons. `joined`
 /// when the tool's row already paints the pressed capsule across both targets (`tool_button`).
 pub fn arrow_button(k: &Kit, key: &str, name: &str, open: bool, joined: bool, f: impl Fn(&mut App) + 'static) -> El {
-    let b = IconButton::new(&ic::CHEVRON_DOWN).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Large).help(t::tool_options(name)).expanded(open).on_press(f);
+    // A compact chevron centred under its Ribbon button, not a second full-height button beside it.
+    let b = IconButton::new(&ic::CHEVRON_DOWN).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Small).help(t::tool_options(name)).expanded(open).on_press(f);
     let b = if joined { b.skin_with(quiet) } else { b };
-    b.build(k).key(key.to_string()).preserve_focus_on_press(true)
+    b.build(k).key(key.to_string()).preserve_focus_on_press(true).h(14.0).w(56.0)
 }
 
 /// Highlight's and Draw's ▾ menus: the mark or the drawing tool, and the colour; with Rectangle

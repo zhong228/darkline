@@ -1790,6 +1790,8 @@ stamps-cant-use = 無法使用 { $name }：{ $error }
 stamps-cant-keep = 無法保留印章：{ $error }
 stamps-turn = 旋轉 90°
 stamps-opacity-menu = 不透明度…
+stamps-flatten-here = 插入到目前位置（融入頁面，不可編輯）
+
 stamps-save-mine = 儲存到我的印章
 stamps-repeat-all = 在所有頁面上重複
 stamps-apply-all = 套用到所有頁面…

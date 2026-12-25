@@ -157,15 +157,15 @@ fn button(s: &App, k: &Kit, id: &str) -> Option<El> {
     // toolbar): the popovers anchor to these triggers, so a saved signature can be chosen,
     // replaced or deleted and a stamp library can actually be opened.
     Some(match id {
-        "sign" => row().key("ribbon-sign-pill").center_y().gap(0.0)
+        "sign" => col().key("ribbon-sign-pill").center().gap(0.0)
             .child(e).child(crate::edit::sign::arrow(s, k, false)),
-        "stamps" => row().key("ribbon-stamps-pill").center_y().gap(0.0)
+        "stamps" => col().key("ribbon-stamps-pill").center().gap(0.0)
             .child(e).child(crate::edit::stamping::arrow(s, k, false)),
         // Highlight's and Draw's style ▾ (mark/drawing kind, colour, and shape fill) comes from
         // the command table's own options menu, so their full upstream styling stays reachable.
         "highlight" | "draw" => {
             let static_id: &'static str = if id == "highlight" { "highlight" } else { "draw" };
-            row().key(format!("ribbon-{id}-pill")).center_y().gap(0.0)
+            col().key(format!("ribbon-{id}-pill")).center().gap(0.0)
                 .child(e).child(crate::tools::options(s, k, static_id, false).build(k, &mut Vec::new()))
         }
         _ => e,
