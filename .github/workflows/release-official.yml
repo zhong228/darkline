@@ -1,6 +1,12 @@
-name: TMP release
-on: { push: { branches: [dev] } }
-permissions: { contents: write }
+name: release-official
+# Cloud build is reserved for official releases only. Day-to-day builds and packaging
+# are done locally; pushing dev never triggers a cloud build.
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+permissions:
+  contents: write
 jobs:
   release-windows:
     runs-on: windows-latest
@@ -8,7 +14,7 @@ jobs:
     env:
       CI: ""
       READER_VERIFY_INSTALL: "0"
-      READER_VERSION: "1.5.0-beta.18"
+      READER_VERSION: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
@@ -28,9 +34,7 @@ jobs:
           rm -f dist/install.sh dist/install.ps1
           grep -v 'install\.' dist/SHA256SUMS > dist/SHA256SUMS.new
           mv dist/SHA256SUMS.new dist/SHA256SUMS
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v6
-        with:
-          name: jianji-beta18-dist
-          path: dist/
-          retention-days: 3
+      - name: Publish official release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "${{ github.ref_name }}" dist/* --repo zhong228/jianji.PDF --title "简记PDF ${{ github.ref_name }}" --generate-notes
