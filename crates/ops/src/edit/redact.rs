@@ -1169,10 +1169,12 @@ fn rewrite(d: &mut EditDoc, ops: Vec<Operation>, res: &Dict, base: Affine, cx: &
                 {
                     let extent = xbox(gs.ctm, [0.0, 0.0, 1.0, 1.0]);
                     if cx.rects.iter().any(|r| kurbo::Rect::new(r[0], r[1], r[2], r[3]).intersect(extent).area() > 0.0) {
-                        let mut region = cx.rects.iter().fold(extent, |acc, r| {
-                            let b = kurbo::Rect::new(r[0], r[1], r[2], r[3]).inflate(1.5, 1.5);
-                            acc.union(b)
-                        }).intersect(extent).intersect(cx.page_box);
+                        let mut region = cx.rects.iter()
+                            .filter(|r| kurbo::Rect::new(r[0], r[1], r[2], r[3]).intersect(extent).area() > 0.0)
+                            .fold(kurbo::Rect::ZERO, |acc, r| {
+                                let b = kurbo::Rect::new(r[0], r[1], r[2], r[3]).inflate(1.5, 1.5);
+                                acc.union(b)
+                            }).intersect(extent).intersect(cx.page_box);
                         if let Some(c) = gs.clip {
                             region = region.intersect(c);
                         }
@@ -1371,20 +1373,19 @@ fn paint_image(img: &RedactImage, areas: &[[f64; 4]], fill: ImageFill) -> Option
                         continue;
                     }
                     let (a, b) = (above[p], below[p]);
-                    // Copy the clean pixel so the immutable read does not overlap the write below.
-                    let sample = |r: i32| -> [u8; 3] {
-                        let o = (r as usize * w + x) * ch;
-                        [data[o], data.get(o + 1).copied().unwrap_or(0), data.get(o + 2).copied().unwrap_or(0)]
-                    };
+                    // Read the two clean rows directly (no closure capturing `data`), so the
+                    // immutable reads and the writes below satisfy the borrow checker.
+                    let oa = (a.max(0) as usize * w + x) * ch;
+                    let ob = (b.clamp(0, h as i32 - 1) as usize * w + x) * ch;
                     let i = p * ch;
                     for c in 0..bands {
                         let v = match (a >= 0, b < h as i32) {
                             (true, true) => {
                                 let (da, db) = ((y as i32 - a) as f64, (b - y as i32) as f64);
-                                (sample(a)[c] as f64 * db + sample(b)[c] as f64 * da) / (da + db)
+                                (data[oa + c] as f64 * db + data[ob + c] as f64 * da) / (da + db)
                             }
-                            (true, false) => sample(a)[c] as f64,
-                            (false, true) => sample(b)[c] as f64,
+                            (true, false) => data[oa + c] as f64,
+                            (false, true) => data[ob + c] as f64,
                             (false, false) => 255.0,
                         };
                         data[i + c] = v.round() as u8;
