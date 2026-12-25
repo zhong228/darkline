@@ -1,0 +1,36 @@
+name: TMP release
+on: { push: { branches: [dev] } }
+permissions: { contents: write }
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      CI: ""
+      READER_VERIFY_INSTALL: "0"
+      READER_VERSION: "1.5.0-beta.15"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { toolchain: 1.99.1 }
+      - name: Full desktop tests
+        shell: bash
+        run: cargo test -p reader-desktop --lib -- --test-threads=1
+      - name: CLI tests
+        shell: bash
+        run: cargo test -p reader-cli
+      - name: Build
+        shell: bash
+        run: bash scripts/release-windows.sh dist
+      - name: Trim
+        shell: bash
+        run: rm -f dist/install.sh dist/install.ps1
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v1.5.0-beta.15 dist/* \
+            --title "简记PDF 1.5.0 beta.15" \
+            --notes "重构工具栏与扫描件编辑：保护页恢复签名管理下拉、创建签名、盖章图章库与验证签名，签名/盖章快捷键自动切到保护页；批注与绘图补回样式下拉（颜色/形状/填充）；9 大分类按 WPS 归类，85 个命令无重复；编辑文字改为页面内联编辑与紧凑格式条，扫描件擦除按周边纸纹还原，消除白底与外框；修复字号输入稳定性与整页擦除性能；清理旧仓库名残留。仅安装版与快捷版，全量桌面与 CLI 单测通过。" \
+            --prerelease
