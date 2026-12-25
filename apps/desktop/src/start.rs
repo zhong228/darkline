@@ -43,6 +43,8 @@ pub struct Start {
 
 /// The start screen, `top` over it (a split's chooser: the open tabs and This Document).
 pub fn view(s: &App, k: &Kit, top: Option<El>) -> El {
+    return hub(s, k, top);
+    #[allow(unreachable_code)]
     let dark = k.dark;
     let [w, h] = rune::memo::layout_size("empty").unwrap_or(s.viewport);
     let split = top.is_some();
@@ -86,6 +88,119 @@ fn content_h(s: &App, k: &Kit, w: f32) -> f32 {
         1 => 22.0 + ONE[1] + 46.0 + 32.0 + actions,
         n => 22.0 + SHELF[1] + 46.0 + if fit(w, n) < n { 30.0 } else { 0.0 } + 28.0 + actions,
     }
+}
+
+// ---- Three-pane Office Hub (initial concept, 2026-12-25) ----
+
+/// The 简极Office home: left rail + central workspace + right today pane.
+fn hub(s: &App, k: &Kit, top: Option<El>) -> El {
+    let c = &k.c;
+    let red = Color { r: 0.725, g: 0.231, b: 0.169, a: 1.0 };
+    let soft = Color { r: 0.961, g: 0.965, b: 0.973, a: 1.0 };
+    let doc_ink = Color { r: 0.725, g: 0.231, b: 0.169, a: 1.0 };
+    let sheet_ink = Color { r: 0.184, g: 0.541, b: 0.384, a: 1.0 };
+    let pdf_ink = Color { r: 0.239, g: 0.369, b: 0.608, a: 1.0 };
+
+    let nav = |label: &'static str, id: Option<&'static str>, active: bool| {
+        let mut e = el()
+            .key(format!("hub-nav-{label}"))
+            .px(10.0).py(8.0).radius(8.0)
+            .cursor(Cursor::Pointer)
+            .child(text(label).font(k.ty.ui).color(if active { c.text_base } else { c.text_muted }));
+        if active { e = e.fill(c.bg_base); }
+        if let Some(id) = id {
+            e = e.on_press(move |s: &mut App, tx: &mut Tx| {
+                if let Some(cmd) = crate::commands::by_id(id) { cmd.run(s, tx); }
+            });
+        }
+        e
+    };
+
+    let side = col()
+        .key("hub-side")
+        .w(152.0).h_full().px(10.0).py(14.0).gap(14.0)
+        .fill(soft)
+        .child(row().gap(8.0).center_y().px(6.0)
+            .child(el().size(26.0, 26.0).radius(7.0).fill(red).center()
+                .child(text("极").font(rune::TextStyle::new(14.0, 700.0)).color(Color::WHITE)))
+            .child(text(brand::NAME).font(rune::TextStyle::new(13.0, 600.0)).color(c.text_base)))
+        .child(col().gap(4.0)
+            .child(nav("首页", None, true))
+            .child(nav("文档", Some("office-new-doc"), false))
+            .child(nav("表格", Some("office-new-sheet"), false))
+            .child(nav("PDF", None, false)))
+        .child(el().grow(1.0))
+        .child(text("本地存储 · 离线可用").font(k.ty.small).color(c.text_faint).px(6.0));
+
+    let card = |key: &'static str, badge: &'static str, ink: Color, title: &'static str, sub: &'static str, id: Option<&'static str>| {
+        let mut e = col()
+            .key(key)
+            .radius(14.0).border(1.0, c.border_muted).fill(c.bg_base)
+            .px(14.0).py(14.0)
+            .cursor(Cursor::Pointer)
+            .child(el().size(28.0, 28.0).radius(8.0).fill(ink.alpha(0.12)).center()
+                .child(text(badge).font(rune::TextStyle::new(13.0, 700.0)).color(ink)))
+            .child(el().h(10.0))
+            .child(text(title).font(rune::TextStyle::new(13.5, 600.0)).color(c.text_base))
+            .child(text(sub).font(k.ty.small).color(c.text_faint).pt(3.0));
+        if let Some(id) = id {
+            e = e.on_press(move |s: &mut App, tx: &mut Tx| {
+                if let Some(cmd) = crate::commands::by_id(id) { cmd.run(s, tx); }
+            });
+        } else {
+            e = e.on_press(|_: &mut App, tx: &mut Tx| crate::commands::open_dialog(tx));
+        }
+        e
+    };
+
+    let search = row().gap(10.0).center_y()
+        .child(col().grow(1.0).radius(10.0).border(1.0, c.border_muted).fill(c.bg_base).px(12.0).py(7.0)
+            .child(text("搜索文档、表格、PDF…  Ctrl+K").font(k.ty.ui).color(c.text_faint)))
+        .child(el().radius(10.0).fill(red).px(14.0).py(8.0).cursor(Cursor::Pointer)
+            .on_press(|s: &mut App, tx: &mut Tx| {
+                if let Some(cmd) = crate::commands::by_id("office-new-doc") { cmd.run(s, tx); }
+            })
+            .child(text("新建").font(rune::TextStyle::new(13.0, 600.0)).color(Color::WHITE)));
+
+    let recent_rows = s.recent.iter().take(6).enumerate().map(|(i, p)| {
+        let name = p.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let dir = p.parent().and_then(|d| d.file_name()).map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
+        let open = p.clone();
+        SidebarRow::new(name)
+            .icon(&ic::FILE_DOCUMENT)
+            .detail(dir)
+            .on_select(move |s: &mut App, _tx: &mut Tx| s.open_path(open.clone()))
+            .build(k)
+            .key(format!("hub-recent-{i}"))
+    });
+
+    let centre = col().key("hub-main").grow(1.0).h_full().px(20.0).py(16.0)
+        .children(top)
+        .child(search)
+        .child(text("下午好，开始今天的工作").font(rune::TextStyle::new(16.0, 600.0)).color(c.text_base).pt(16.0).pb(10.0))
+        .child(row().gap(10.0)
+            .child(card("hub-card-doc", "W", doc_ink, "新建文档", "Word · Tiptap 编辑", Some("office-new-doc")))
+            .child(card("hub-card-sheet", "X", sheet_ink, "新建表格", "Excel · 公式与筛选", Some("office-new-sheet")))
+            .child(card("hub-card-pdf", "P", pdf_ink, "打开 PDF", "批注 · 编辑 · OCR", None)))
+        .child(row().justify_between().center_y().pt(20.0).pb(8.0)
+            .child(text("最近打开").font(rune::TextStyle::new(14.0, 600.0)).color(c.text_base))
+            .child(text("全部").font(k.ty.small).color(c.text_faint).cursor(Cursor::Pointer)
+                .on_press(|_: &mut App, tx: &mut Tx| crate::commands::open_dialog(tx))))
+        .child(col().gap(4.0).children(recent_rows)
+            .children(s.recent.is_empty().then(|| text("暂无最近文档，从上方新建或打开一个文件开始").font(k.ty.small).color(c.text_faint).px(8.0).py(16.0))));
+
+    let right = col().key("hub-right").w(176.0).h_full().px(12.0).py(16.0).gap(10.0)
+        .child(el().w(1.0).h_full().absolute(0.0, 0.0).fill(c.border_muted))
+        .child(text("今日待办").font(rune::TextStyle::new(13.0, 600.0)).color(c.text_base).px(2.0))
+        .child(col().radius(10.0).border(1.0, c.border_muted).fill(c.bg_base).px(10.0).py(10.0)
+            .child(text("暂无待办事项").font(k.ty.small).color(c.text_faint))
+            .child(text("待办由简记便签管理，可在便签中添加").font(k.ty.small).color(c.text_faint).wrap().pt(6.0)))
+        .child(el().grow(1.0));
+
+    row().key("hub").w_full().h_full()
+        .child(side).child(el().w(1.0).h_full().fill(c.border_muted))
+        .child(centre)
+        .child(right)
 }
 
 // ---- The stroke and the wordmark ----

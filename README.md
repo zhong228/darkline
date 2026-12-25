@@ -1,6 +1,9 @@
 # 简极Office
 
-A free, native PDF reader built in Rust on [Rune](https://github.com/zhong228/rune): fast rendering, tabs, text selection and search, OCR for scans and images, page editing, markup, forms and signatures. Everything it does is also a command (`jianji`), for scripts and agents. No AI features.
+A free, native Office suite built in Rust on [Rune](https://github.com/zhong228/rune): PDF reading/editing/OCR/signatures plus Word and Excel editing. Everything the PDF engine does is also a command (`jianji`), for scripts and agents. No AI features.
+
+## 文档与表格编辑器（ONLYOFFICE）
+Word / Excel / PPT 编辑能力基于 [ONLYOFFICE](https://www.onlyoffice.com/) 的离线静态产物（`web-apps`、`sdkjs`、`x2t.wasm`），通过本机回环 HTTP 与内嵌 WebView2 集成，文档全程留在本机。依据 ONLYOFFICE 的 **AGPL-3.0** 及其附加条款：本软件以 AGPL-3.0 分发，保留 ONLYOFFICE 的原始版权、许可与商标声明，不去除其署名与 Logo；详见 `LICENSE-AGPL-3.0.txt` 与 `apps/desktop/assets/onlyoffice/LICENSE.txt`。
 
 ## Build
 

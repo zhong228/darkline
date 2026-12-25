@@ -385,15 +385,26 @@ fn reopen() {
 
 /// The desktop application: the window, its menu bar and the event loop.
 pub fn run() {
-
     // The portable app's folders beside it, when a marker asks for them there: before anything
     // reads one.
     #[cfg(windows)]
     portable::dirs();
+    #[cfg(feature = "office")]
+    office::prepare();
     // An agent app starting this as its MCP server (agents/local.rs): before anything of the
     // window's, so it costs a launch one look at the arguments.
     if std::env::args_os().nth(1).is_some_and(|a| a == "--mcp") {
         std::process::exit(agents::local::bridge());
+    }
+    #[cfg(feature = "office")]
+    {
+        let arg = std::env::args().nth(1).unwrap_or_default();
+        if arg == "--office-doc" || arg == "--office-sheet" {
+            let kind = if arg == "--office-doc" { office::Kind::Doc } else { office::Kind::Sheet };
+            let _ = office::open(kind);
+            std::thread::park();
+            return;
+        }
     }
     #[cfg(any(windows, target_os = "linux"))]
     if !boot::primary() {

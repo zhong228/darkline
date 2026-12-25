@@ -1,20 +1,23 @@
-//! Embedded WebView2 host for the Word / Excel editors.
+//! Embedded ONLYOFFICE offline editor (AGPLv3) hosted by a loopback HTTP server.
 //!
-//! The PDF reader's own canvas is Rune/Direct2D; mixing Chromium's HWND into it would
-//! break focus and paint ordering. Instead each Office editor gets its own top-level
-//! WebView2 window on a dedicated UI thread, loading local HTML/JS bundles embedded in
-//! this binary (Tiptap/Umo for Word, x-data-spreadsheet for Excel). The WebView talks
-//! back through `window.ipc.postMessage`, which writes the edited file to disk.
+//! The PDF reader's own canvas is Rune/Direct2D; the Office editors run in a
+//! WebView2 window loading ONLYOFFICE's static bundle (`web-apps`, `sdkjs`,
+//! `x2t.wasm`) served from 127.0.0.1 on an ephemeral port. Files are injected as
+//! base64 buffers and saved back via `onlyoffice-saved` file streams, so no
+//! document bytes ever leave the machine.
+
+mod http;
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
-use url::Url;
-use winit::application::ApplicationHandler;
-use winit::event::WindowEvent;
-use winit::event_loop::{ActiveEventLoop, EventLoop};
-use winit::window::{Window, WindowAttributes, WindowId};
-use wry::{WebView, WebViewBuilder, dpi::LogicalSize, http::Request};
+use base64::Engine;
+use tao::dpi::LogicalSize;
+use tao::event::{Event, WindowEvent};
+use tao::event_loop::{ControlFlow, EventLoopBuilder};
+use tao::platform::windows::EventLoopBuilderExtWindows;
+use tao::window::WindowBuilder;
+use wry::{WebViewBuilder, WebContext, WebViewBuilderExtWindows, http::Request};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -27,40 +30,61 @@ impl Kind {
         match self { Kind::Doc => "文档", Kind::Sheet => "表格" }
     }
     fn ext(self) -> &'static str {
-        match self { Kind::Doc => "html", Kind::Sheet => "xlsx" }
+        match self { Kind::Doc => "docx", Kind::Sheet => "xlsx" }
+    }
+    fn blank(self) -> &'static str {
+        match self { Kind::Doc => "blank/blank.docx", Kind::Sheet => "blank/blank.xlsx" }
     }
 }
-
-const DOC_HTML: &str = include_str!("../../assets/office/doc.html");
-const DOC_JS: &[u8] = include_bytes!("../../assets/office/doc.bundle.js");
-const DOC_CSS: &[u8] = include_bytes!("../../assets/office/doc.bundle.css");
-const SHEET_HTML: &str = include_str!("../../assets/office/sheet.html");
-const SHEET_JS: &[u8] = include_bytes!("../../assets/office/sheet.bundle.js");
-const VENDOR_JS: &[u8] = include_bytes!("../../assets/office/vendor/xspreadsheet.js");
-const VENDOR_CSS: &[u8] = include_bytes!("../../assets/office/vendor/xspreadsheet.css");
-const VENDOR_LOCALE: &[u8] = include_bytes!("../../assets/office/vendor/zh-cn.js");
-const VENDOR_SVG: &[u8] = include_bytes!("../../assets/office/vendor/58eaeb4e52248a5c75936c6f4c33a370.svg");
 
 pub struct Handle {
     pub tx: Sender<()>,
 }
 
-fn assets_dir() -> Option<PathBuf> {
-    let dir = std::env::temp_dir().join("jianji-office-web-v1");
-    if dir.join("doc.html").exists() && dir.join("sheet.html").exists() {
-        return Some(dir);
+fn diag(msg: &str) {
+    use std::io::Write;
+    if std::env::var_os("JIANJI_OFFICE_DIAG").is_none() { return; }
+    let path = std::env::temp_dir().join("jianji-office-diag.log");
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(f, "{}", msg);
     }
-    fs::create_dir_all(dir.join("vendor")).ok()?;
-    fs::write(dir.join("doc.html"), DOC_HTML).ok()?;
-    fs::write(dir.join("doc.bundle.js"), DOC_JS).ok()?;
-    fs::write(dir.join("doc.bundle.css"), DOC_CSS).ok()?;
-    fs::write(dir.join("sheet.html"), SHEET_HTML).ok()?;
-    fs::write(dir.join("sheet.bundle.js"), SHEET_JS).ok()?;
-    fs::write(dir.join("vendor/xspreadsheet.js"), VENDOR_JS).ok()?;
-    fs::write(dir.join("vendor/xspreadsheet.css"), VENDOR_CSS).ok()?;
-    fs::write(dir.join("vendor/zh-cn.js"), VENDOR_LOCALE).ok()?;
-    fs::write(dir.join("vendor/58eaeb4e52248a5c75936c6f4c33a370.svg"), VENDOR_SVG).ok()?;
-    Some(dir)
+}
+
+/// Use a bundled fixed-version WebView2 runtime when present, so the editors work
+/// even if the system evergreen runtime is damaged or not installed.
+/// Called once at process startup, before any threads exist (env::set_var is UB
+/// in a multithreaded process).
+pub fn prepare() {
+    let candidates = [
+        std::env::var_os("JIANJI_WEBVIEW2_DIR").map(PathBuf::from),
+        std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.join("webview2"))),
+        office_root().map(|r| r.join("webview2")),
+    ];
+    for dir in candidates.into_iter().flatten() {
+        if dir.join("msedgewebview2.exe").exists() {
+            // Win32 SetEnvironmentVariableW is safe to call after threads start;
+            // Rust's env::set_var mutates the CRT environment and is UB here.
+            #[link(name = "kernel32")]
+            unsafe extern "system" {
+                fn SetEnvironmentVariableW(name: *const u16, value: *const u16) -> i32;
+            }
+            let name: Vec<u16> = "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER\0".encode_utf16().collect();
+            let value: Vec<u16> = dir.to_string_lossy().encode_utf16().chain(std::iter::once(0)).collect();
+            unsafe { SetEnvironmentVariableW(name.as_ptr(), value.as_ptr()); }
+            diag(&format!("fixed webview2 runtime: {}", dir.display()));
+            return;
+        }
+    }
+}
+
+fn office_root() -> Option<PathBuf> {
+    if let Some(p) = std::env::var_os("JIANJI_OFFICE_WEB") {
+        let path = PathBuf::from(p);
+        if path.join("onlyoffice.html").exists() { return Some(path); }
+    }
+    let exe = std::env::current_exe().ok()?;
+    let beside = exe.parent()?.join("onlyoffice");
+    if beside.join("onlyoffice.html").exists() { Some(beside) } else { None }
 }
 
 fn save_dir() -> Option<PathBuf> {
@@ -70,84 +94,90 @@ fn save_dir() -> Option<PathBuf> {
     Some(dir)
 }
 
-fn save_payload(kind: Kind, raw: &str) -> Result<PathBuf, String> {
+fn save_stream(kind: Kind, raw: &str) -> Result<PathBuf, String> {
     let v: serde_json::Value = serde_json::from_str(raw).map_err(|e| e.to_string())?;
+    let b64 = v.get("bufferB64").and_then(|x| x.as_str()).unwrap_or("");
+    let bytes = base64::engine::general_purpose::STANDARD.decode(b64).map_err(|e| e.to_string())?;
+    let name = v.get("fileName").and_then(|x| x.as_str())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| {
+            let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            format!("简极Office-{}-{stamp}.{}", kind.label(), kind.ext())
+        });
+    let name = Path::new(&name).file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or(name);
     let dir = save_dir().ok_or_else(|| "无法定位文档保存目录".to_string())?;
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    let name = format!("简极Office-{}-{stamp}.{}", kind.label(), kind.ext());
     let path = dir.join(name);
-    match kind {
-        Kind::Doc => {
-            let html = v.get("html").and_then(|x| x.as_str()).unwrap_or("");
-            fs::write(&path, format!("<!doctype html><html lang=\"zh-CN\"><meta charset=\"utf-8\"><title>简极Office 文档</title><body>{html}</body></html>"))
-                .map_err(|e| e.to_string())?;
-        }
-        Kind::Sheet => {
-            let b64 = v.get("base64").and_then(|x| x.as_str()).unwrap_or("");
-            use base64::Engine;
-            let bytes = base64::engine::general_purpose::STANDARD.decode(b64).map_err(|e| e.to_string())?;
-            fs::write(&path, bytes).map_err(|e| e.to_string())?;
-        }
-    }
+    fs::write(&path, bytes).map_err(|e| e.to_string())?;
     Ok(path)
 }
 
-struct EditorApp {
-    kind: Kind,
-    title: String,
-    url: Url,
-    window: Option<Window>,
-    webview: Option<WebView>,
-}
-
-impl ApplicationHandler for EditorApp {
-    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if self.window.is_some() { return; }
-        let attrs = WindowAttributes::default()
-            .with_title(self.title.clone())
-            .with_inner_size(LogicalSize::new(1280.0, 840.0));
-        let Ok(window) = event_loop.create_window(attrs) else { return; };
-        let kind = self.kind;
-        let webview = WebViewBuilder::new()
-            .with_url(self.url.as_str())
-            .with_ipc_handler(move |req: Request<String>| {
-                if let Ok(path) = save_payload(kind, req.body()) {
-                    let _ = fs::write(
-                        std::env::temp_dir().join("jianji-office-last-saved.txt"),
-                        path.to_string_lossy().as_bytes(),
-                    );
-                }
-            })
-            .build(&window);
-        match webview {
-            Ok(wv) => { self.webview = Some(wv); self.window = Some(window); }
-            Err(e) => tracing::error!("office webview: {e}"),
-        }
-    }
-    fn window_event(&mut self, _event_loop: &ActiveEventLoop, _id: WindowId, _event: WindowEvent) {}
-}
-
-/// Open an embedded Word or Excel editor window.
+/// Open an embedded ONLYOFFICE Word or Excel editor window.
 pub fn open(kind: Kind) -> Option<Handle> {
-    let dir = assets_dir()?;
-    let page = dir.join(if kind == Kind::Doc { "doc.html" } else { "sheet.html" });
-    let url = Url::from_file_path(&page).ok()?;
+    diag("open enter");
+    let root = office_root()?;
+    diag(&format!("root={}", root.display()));
+    let server = http::serve(root.clone())?;
+    diag("server ready");
+    let port = server.port;
+    let template = fs::read(root.join(kind.blank())).ok()?;
+    diag(&format!("template {} bytes", template.len()));
+    let b64 = base64::engine::general_purpose::STANDARD.encode(&template);
+    let title = format!("简极Office · {}（基于 ONLYOFFICE）", kind.label());
+    let init = format!(
+        "window.__officeTemplate = {}; {}",
+        serde_json::json!({ "b64": b64, "title": format!("未命名{}.{}", kind.label(), kind.ext()), "fileType": kind.ext() }),
+        include_str!("../../assets/office/onlyoffice-bridge.js")
+    );
     let (tx, _rx) = std::sync::mpsc::channel::<()>();
-    let title = format!("简极Office · {}", kind.label());
+    diag(&format!("open kind={kind:?} root={} port={port}", root.display()));
 
     std::thread::Builder::new()
         .name(format!("office-{kind:?}"))
         .spawn(move || {
-            // WebView2's COM objects are !Send, so construct the app on its own UI thread.
-            let mut app = EditorApp { kind, title, url, window: None, webview: None };
-            if let Ok(event_loop) = EventLoop::new()
-                && let Err(e) = event_loop.run_app(&mut app)
+            // WebView2's COM objects are !Send, so the whole window lives on its own UI thread.
+            let event_loop = EventLoopBuilder::new().with_any_thread(true).build();
+            let window = match WindowBuilder::new()
+                .with_title(title.clone())
+                .with_inner_size(LogicalSize::new(1360, 880))
+                .build(&event_loop)
             {
-                tracing::error!("office event loop: {e}");
+                Ok(w) => w,
+                Err(e) => { diag(&format!("window failed: {e}")); return; }
+            };
+            let _server = server;
+            let mut ctx = WebContext::new(Some(std::env::temp_dir().join("jianji-office-webview2")));
+            let webview = WebViewBuilder::new_with_web_context(&mut ctx)
+                .with_additional_browser_args(
+                    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Vulkan,UseSkiaRenderer --disable-gpu --disable-gpu-compositing"
+                )
+                .with_initialization_script(init)
+                .with_url(format!("http://127.0.0.1:{port}/host.html"))
+                .with_ipc_handler(move |req: Request<String>| {
+                    let body = req.body();
+                    diag(&format!("ipc {}", &body[..body.len().min(160)]));
+                    if let Ok(v) = serde_json::from_str::<serde_json::Value>(body)
+                        && let Some(t) = v.get("type").and_then(|x| x.as_str())
+                        && (t == "onlyoffice-saved" || t == "onlyoffice-saveas")
+                        && v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false)
+                    {
+                        match save_stream(kind, body) {
+                            Ok(path) => diag(&format!("saved {}", path.display())),
+                            Err(e) => diag(&format!("save failed: {e}")),
+                        }
+                    }
+                })
+                .build(&window);
+            match webview {
+                Ok(_wv) => diag("webview built"),
+                Err(e) => { diag(&format!("webview build failed: {e}")); return; }
             }
+            event_loop.run(move |event, _, control_flow| {
+                *control_flow = ControlFlow::Wait;
+                if let Event::WindowEvent { event: WindowEvent::CloseRequested, .. } = event {
+                    *control_flow = ControlFlow::Exit;
+                }
+            });
         })
         .ok()?;
     Some(Handle { tx })

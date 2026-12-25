@@ -219,10 +219,13 @@ END
     // (per-monitor DPI, the segment heap and asInvoker).
     embed_resource::compile(&resource, embed_resource::NONE).manifest_required().expect("compile the Windows resources");
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
-        // Winsock is imported but not called opening a PDF on Direct3D 12: it loads when first
-        // called. And DLLs only from System32, not the app's folder or the current one.
-        println!("cargo:rustc-link-lib=delayimp");
-        println!("cargo:rustc-link-arg-bins=/DELAYLOAD:ws2_32.dll");
-        println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
+        // DLLs only from System32, not the app's folder or the current one.
+        // Note: ws2_32.dll must NOT be delay-loaded now that the embedded Office
+        // editor serves its local bundle over 127.0.0.1 using std::net.
+        // With the office feature, WebView2Loader.dll lives beside the exe, so
+        // LOAD_LIBRARY_SEARCH_SYSTEM32 would prevent it from loading.
+        if std::env::var_os("CARGO_FEATURE_OFFICE").is_none() {
+            println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
+        }
     }
 }

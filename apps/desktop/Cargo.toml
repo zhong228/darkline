@@ -19,7 +19,9 @@ path = "src/main.rs"
 [features]
 # Everything a desktop has. The browser build (scripts/web.sh) turns off what a browser
 # can't do: `--no-default-features`.
-default = ["gpu", "threads", "fs", "system-fonts", "ocr-native", "printing", "scanner", "agents", "updates"]
+default = ["gpu", "threads", "fs", "system-fonts", "ocr-native", "printing", "scanner", "agents", "updates", "office"]
+# Embedded WebView2 host for Word / Excel editing (src/office).
+office = ["dep:wry", "dep:tao", "dep:base64", "dep:url"]
 # The optional GPU page renderer, switched on at run time (`READER_GPU=1`, see src/gpu.rs).
 gpu = ["reader-rune-view/gpu", "reader-plugins/gpu"]
 # A pseudo-language beside the real ones (accented, longer), to find words that are cut short.
@@ -159,6 +161,10 @@ sha2 = "0.11"
 windows-future = "0.3"
 # The DXC the app carries (src/portable.rs), as the setup carries its payload (apps/setup).
 zstd = { version = "0.13", default-features = false }
+# Embedded WebView2 host for the Word / Excel editors (src/office).
+wry = { version = "0.58", optional = true }
+tao = { version = "0.38", optional = true }
+url = { version = "2", optional = true }
 
 # The executable's icon and name (build.rs), as Hex embeds its own. The DXC the app carries,
 # compressed and its SHA-256 taken.
