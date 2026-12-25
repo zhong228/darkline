@@ -401,15 +401,16 @@ fn apply_style_to_selected(s: &mut App, f: impl FnOnce(&mut EditBox)) {
 /// Skips dark ink so the sampled RGB is the document's background, never pure white by assumption.
 fn sample_paper(s: &App, page: usize, rect: [f64; 4]) -> [f64; 3] {
     let Some(tab) = s.tab() else { return [1.0; 3]; };
-    let rs = (tab.view.layout.zoom * s.scale) as f64;
-    if rs <= 0.0 { return [1.0; 3]; }
-    let (cx, cy) = ((rect[0] + rect[2]) * 0.5 * rs, (rect[1] + rect[3]) * 0.5 * rs);
-    let (x0, x1, y0, y1) = (rect[0] * rs, rect[2] * rs, rect[1] * rs, rect[3] * rs);
+    if tab.view.layout.zoom * s.scale <= 0.0 { return [1.0; 3]; }
     let (mut sum, mut n) = ([0.0_f64; 3], 0_u64);
-    let want_q = reader_core::TileKey::quantize(tab.view.layout.zoom * s.scale);
     for (key, shown) in &s.tiles {
-        if key.page as usize != page || key.scale_q != want_q { continue; }
+        if key.page as usize != page { continue; }
         let Some(px) = shown.px.as_ref() else { continue };
+        // Every tile carries its own render scale; a preview tile's coordinates are in that
+        // scale, so converting the page-space rect with the sharp scale sampled the wrong pixels.
+        let rs = key.scale() as f64;
+        let (cx, cy) = ((rect[0] + rect[2]) * 0.5 * rs, (rect[1] + rect[3]) * 0.5 * rs);
+        let (x0, x1, y0, y1) = (rect[0] * rs, rect[2] * rs, rect[1] * rs, rect[3] * rs);
         let (sx, sy) = (shown.x as f64, shown.y as f64);
         if cx < sx || cx >= sx + shown.w as f64 || cy < sy || cy >= sy + shown.h as f64 { continue; }
         let _ = px.with_rgba(|w, h, rgba| {
@@ -446,15 +447,16 @@ fn sample_paper(s: &App, page: usize, rect: [f64; 4]) -> [f64; 3] {
 /// (~0.06), so a rewritten heading is not set in a thin serif face.
 fn sample_ink(s: &App, page: usize, rect: [f64; 4]) -> ([f64; 3], f64) {
     let Some(tab) = s.tab() else { return ([0.0; 3], 0.0); };
-    let rs = (tab.view.layout.zoom * s.scale) as f64;
-    if rs <= 0.0 { return ([0.0; 3], 0.0); }
-    let (cx, cy) = ((rect[0] + rect[2]) * 0.5 * rs, (rect[1] + rect[3]) * 0.5 * rs);
-    let (x0, x1, y0, y1) = (rect[0] * rs, rect[2] * rs, rect[1] * rs, rect[3] * rs);
+    if tab.view.layout.zoom * s.scale <= 0.0 { return ([0.0; 3], 0.0); }
     let (mut sum, mut n, mut dark, mut total) = ([0.0_f64; 3], 0_u64, 0_u64, 0_u64);
-    let want_q = reader_core::TileKey::quantize(tab.view.layout.zoom * s.scale);
     for (key, shown) in &s.tiles {
-        if key.page as usize != page || key.scale_q != want_q { continue; }
+        if key.page as usize != page { continue; }
         let Some(px) = shown.px.as_ref() else { continue };
+        // Match the tile's own render scale (see `sample_paper`): preview and sharp tiles both
+        // give correct ink colour and stroke coverage this way.
+        let rs = key.scale() as f64;
+        let (cx, cy) = ((rect[0] + rect[2]) * 0.5 * rs, (rect[1] + rect[3]) * 0.5 * rs);
+        let (x0, x1, y0, y1) = (rect[0] * rs, rect[2] * rs, rect[1] * rs, rect[3] * rs);
         let (sx, sy) = (shown.x as f64, shown.y as f64);
         if cx < sx || cx >= sx + shown.w as f64 || cy < sy || cy >= sy + shown.h as f64 { continue; }
         let _ = px.with_rgba(|w, h, rgba| {
