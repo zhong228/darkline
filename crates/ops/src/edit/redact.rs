@@ -415,7 +415,7 @@ fn fill_rasters(d: &mut EditDoc, page: usize, patches: &[(Ref, reader_core::Pixe
         nd.set("ColorSpace", Obj::name(b"DeviceRGB"));
         nd.set("BitsPerComponent", Obj::Int(8));
         nd.set("Filter", Obj::name(b"FlateDecode"));
-        d.set(*id, Obj::Stream(Box::new(StreamObj { dict: nd, data: Data::Bytes(crate::pdf::write::deflate(&rgb, 6).into()) })));
+        d.set(*id, Obj::Stream(Box::new(StreamObj { dict: nd, data: Data::Bytes(crate::pdf::write::deflate(&rgb, 1).into()) })));
     }
     Ok(())
 }
@@ -1262,7 +1262,16 @@ fn unset_pictured(out: &mut [Operation], pictured: &std::collections::HashSet<Ve
 
 /// `img`'s pixels with those under `areas` (page space) set to `value` in each colour channel (the
 /// alpha of gray+alpha and RGBA data left), or None when none are.
-fn paint_image(img: &RedactImage, areas: &[[f64; 4]], value: u8) -> Option<Vec<u8>> {
+/// How pixels under a redaction area are painted in an image.
+enum ImageFill {
+    /// Upstream's flat grey value (black for redaction, white for soft masks).
+    Solid(u8),
+    /// Reconstruct the scan's own paper from the nearest clean pixels above and below in each
+    /// column, so an erased word leaves no black block, white patch or frame.
+    Inpaint,
+}
+
+fn paint_image(img: &RedactImage, areas: &[[f64; 4]], fill: ImageFill) -> Option<Vec<u8>> {
     let [tl, tr, _, bl] = img.quad;
     let to_page = Affine::new([(tr[0] - tl[0]) / img.width as f64, (tr[1] - tl[1]) / img.width as f64, (bl[0] - tl[0]) / img.height as f64, (bl[1] - tl[1]) / img.height as f64, tl[0], tl[1]]);
     if to_page.determinant().abs() < 1e-12 {
@@ -1271,6 +1280,9 @@ fn paint_image(img: &RedactImage, areas: &[[f64; 4]], value: u8) -> Option<Vec<u
     let inv = to_page.inverse();
     let mut data = img.data.clone();
     let ch = img.channels as usize;
+    let bands = ch.clamp(1, 3);
+    let (w, h) = (img.width as usize, img.height as usize);
+    let mut mask = vec![false; w * h];
     let mut any = false;
     for r in areas {
         let pts = [(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])].map(|(x, y)| inv * Point::new(x, y));
@@ -1280,15 +1292,71 @@ fn paint_image(img: &RedactImage, areas: &[[f64; 4]], value: u8) -> Option<Vec<u
         let y1 = pts.iter().map(|p| p.y).fold(f64::NEG_INFINITY, f64::max).ceil().min(img.height as f64) as u32;
         for y in y0..y1 {
             for x in x0..x1 {
-                let i = ((y * img.width + x) as usize) * ch;
-                for c in 0..ch.clamp(1, 3) {
-                    data[i + c] = value;
-                }
+                mask[y * w + x] = true;
                 any = true;
             }
         }
     }
-    any.then_some(data)
+    if !any {
+        return None;
+    }
+    match fill {
+        ImageFill::Solid(value) => {
+            for (p, &m) in mask.iter().enumerate() {
+                if m {
+                    let i = p * ch;
+                    for c in 0..bands {
+                        data[i + c] = value;
+                    }
+                }
+            }
+        }
+        ImageFill::Inpaint => {
+            // Nearest clean row above and below in each column, computed once per column so the
+            // work stays linear even for a full-page scan.
+            let (mut above, mut below) = (vec![-1_i32; w * h], vec![h as i32; w * h]);
+            for x in 0..w {
+                let mut last = -1_i32;
+                for y in 0..h {
+                    above[y * w + x] = last;
+                    if !mask[y * w + x] {
+                        last = y as i32;
+                    }
+                }
+                let mut next = h as i32;
+                for y in (0..h).rev() {
+                    below[y * w + x] = next;
+                    if !mask[y * w + x] {
+                        next = y as i32;
+                    }
+                }
+            }
+            for y in 0..h {
+                for x in 0..w {
+                    let p = y * w + x;
+                    if !mask[p] {
+                        continue;
+                    }
+                    let (a, b) = (above[p], below[p]);
+                    let sample = |r: i32| -> &[u8] { &data[(r as usize * w + x) * ch..][..bands] };
+                    let i = p * ch;
+                    for c in 0..bands {
+                        let v = match (a >= 0, b < h as i32) {
+                            (true, true) => {
+                                let (da, db) = ((y as i32 - a) as f64, (b - y as i32) as f64);
+                                (sample(a)[c] as f64 * db + sample(b)[c] as f64 * da) / (da + db)
+                            }
+                            (true, false) => sample(a)[c] as f64,
+                            (false, true) => sample(b)[c] as f64,
+                            (false, false) => 255.0,
+                        };
+                        data[i + c] = v.round() as u8;
+                    }
+                }
+            }
+        }
+    }
+    Some(data)
 }
 
 /// A copy of soft mask `sm` (of image `img`) opaque under `areas`: 8-bit gray, at its own size.
@@ -1301,7 +1369,7 @@ fn paint_mask(d: &mut EditDoc, sm: &Obj, img: &RedactImage, areas: &[[f64; 4]]) 
     let data = d.stream_decoded(&s).filter(|x| x.len() == w as usize * h as usize)?;
     // Placed where the image is, at the mask's own resolution.
     let mask = RedactImage { image: img.image, width: w, height: h, channels: 1, data, quad: img.quad };
-    let painted = paint_image(&mask, areas, 255).unwrap_or(mask.data);
+    let painted = paint_image(&mask, areas, ImageFill::Solid(255)).unwrap_or(mask.data);
     let mut nd = Dict::new();
     nd.set("Type", Obj::name(b"XObject"));
     nd.set("Subtype", Obj::name(b"Image"));
@@ -1731,10 +1799,13 @@ pub fn redact(d: &mut EditDoc, areas: &[(usize, Vec<[f64; 4]>)], images: &[Redac
         report.annotations_removed += purge_annots(d, &mut removed);
         report.actions_removed = sweep_actions(d, &removed);
     }
-    // Image pixels (the image is changed wherever it is used).
+    // Image pixels (the image is changed wherever it is used). When `fill` is None the caller
+    // asked for the scan's paper to be reconstructed rather than a flat rectangle, so inpaint the
+    // image itself instead of blacking it out underneath a coloured patch.
     let all: Vec<[f64; 4]> = areas.iter().flat_map(|(_, r)| r.iter().copied()).collect();
+    let image_fill = if fill.is_none() { ImageFill::Inpaint } else { ImageFill::Solid(0) };
     for img in images {
-        let Some(data) = paint_image(img, &all, 0) else { continue };
+        let Some(data) = paint_image(img, &all, image_fill) else { continue };
         let old = d.get_dict(img.image).unwrap_or_default();
         let (cs, ch): (&[u8], usize) = if img.channels <= 2 { (b"DeviceGray", 1) } else { (b"DeviceRGB", 3) };
         let pixels: Vec<u8> = data.chunks_exact(img.channels as usize).flat_map(|px| px[..ch].to_vec()).collect();
@@ -1765,7 +1836,9 @@ pub fn redact(d: &mut EditDoc, areas: &[(usize, Vec<[f64; 4]>)], images: &[Redac
             Some(_) => report.masks_redacted += 1,
             None => {}
         }
-        d.set(img.image, Obj::Stream(Box::new(StreamObj { dict: nd, data: Data::Bytes(crate::pdf::write::deflate(&pixels, 6).into()) })));
+        // Scanned pixel data is already noisy (usually JPEG-decoded): level 1 compresses nearly
+        // as well as level 6 while making an in-page text edit markedly faster.
+        d.set(img.image, Obj::Stream(Box::new(StreamObj { dict: nd, data: Data::Bytes(crate::pdf::write::deflate(&pixels, 1).into()) })));
         report.images_redacted += 1;
     }
     scrub_form(d, &gone, &terms, &mut report);
@@ -2661,4 +2734,44 @@ pub fn leftover(doc: &reader_core::Document, areas: &[(usize, Vec<[f64; 4]>)]) -
         }
     }
     Ok((n, sample))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A scanned word edited in place must never leave a black block (or a flat white patch):
+    /// the erased pixels are reconstructed from the clean scan rows above and below.
+    #[test]
+    fn paint_image_inpaint_reconstructs_paper() {
+        let (w, h) = (20u32, 20u32);
+        let paper = [245u8, 243, 238];
+        let mut data = vec![0u8; (w * h * 3) as usize];
+        for p in 0..(w * h) {
+            data[(p * 3)..(p * 3 + 3)].copy_from_slice(&paper);
+        }
+        for y in 5..8 {
+            for x in 2..18 {
+                let i = ((y * w + x) * 3) as usize;
+                data[i..i + 3].copy_from_slice(&[20, 20, 20]);
+            }
+        }
+        let img = RedactImage {
+            image: Ref::new_obj(1),
+            width: w,
+            height: h,
+            channels: 3,
+            data,
+            quad: [[0.0, 0.0], [20.0, 0.0], [20.0, 20.0], [0.0, 20.0]],
+        };
+        let out = paint_image(&img, &[[0.0, 4.0, 20.0, 9.0]], ImageFill::Inpaint).unwrap();
+        for y in 4..10 {
+            for x in 0..20 {
+                let i = ((y * w + x) * 3) as usize;
+                assert_eq!(&out[i..i + 3], &paper, "erased pixel ({x},{y}) must match the paper");
+            }
+        }
+        // Pixels outside the area stay untouched.
+        assert_eq!(&out[..3], &paper);
+    }
 }
