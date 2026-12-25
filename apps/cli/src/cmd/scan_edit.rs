@@ -73,6 +73,7 @@ pub fn run(a: &ScanEditArgs, g: &Global) -> Result<(), Fail> {
     let _ = ocr::prepare(&core, &[page], OcrMode::Force, &a.ocr_opts)?;
     let tp = core.text_page(page)?;
     let mut rects: Vec<[f64; 4]> = Vec::new();
+    let count;
     if let Some(at) = &a.at {
         let xy: Vec<f64> = at.split(',').map(|s| s.trim().parse::<f64>()).collect::<Result<_, _>>()
             .map_err(|_| Fail::usage("--at takes x,y in page points"))?;
@@ -83,6 +84,7 @@ pub fn run(a: &ScanEditArgs, g: &Global) -> Result<(), Fail> {
         let w = tp.word_of(i).ok_or_else(|| Fail::new("scan_edit_not_found", 3, "no word at that point"))?;
         let r = w.bbox;
         rects.push([r.x0 as f64, r.y0 as f64, r.x1 as f64, r.y1 as f64]);
+        count = 1;
     } else {
         let find = a.find.as_deref().unwrap_or_default();
         let hits = tp.find(find, SearchOptions::default());
