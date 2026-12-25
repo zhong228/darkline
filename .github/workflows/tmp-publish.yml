@@ -1,0 +1,28 @@
+name: TMP publish
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Build run id"
+        required: true
+        type: string
+permissions: { contents: write }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: jianji-beta18-dist
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: dist
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v1.5.0-beta.18 dist/* \
+            --repo zhong228/jianji.PDF \
+            --title "简记PDF 1.5.0 beta.18" \
+            --notes "根治扫描件「编辑文字」点击无反应（点击事件被标注编辑器前置检查吞掉）；对标 WPS/主流实现重做整页文字编辑：OCR 进度反馈、识别后逐行淡框、点击整行直接改字、采样原文墨色/字重/字号/字距、局部纸纹还原。发布工作流升级至 Node.js 24 版 Actions，构建警告清零。全量桌面与 CLI 单测通过。仅安装版与快捷版。" \
+            --prerelease
