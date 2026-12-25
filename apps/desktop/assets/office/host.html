@@ -5,11 +5,38 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>简极Office</title>
 <style>
-  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #ffffff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #f4f5f7;
+    font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif; }
+  .bar { height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 12px;
+    background: #ffffff; border-bottom: 1px solid #e5e7eb; -webkit-app-region: drag; user-select: none; }
+  .brand { width: 22px; height: 22px; border-radius: 6px; background: #b93b2b; color: #fff;
+    display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
+  .title { font-size: 12.5px; color: #2b2f36; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .spacer { flex: 1; }
+  .btn { -webkit-app-region: no-drag; border: 1px solid #e2e5ea; background: #fff; color: #2b2f36;
+    border-radius: 5px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+  .btn:hover { background: #f3f4f6; border-color: #cfd3da; }
+  .btn.primary { background: #b93b2b; border-color: #b93b2b; color: #fff; }
+  .btn.primary:hover { background: #a53122; }
+  .wrap { height: calc(100% - 38px); }
   iframe { display: block; border: 0; width: 100%; height: 100%; }
 </style>
 </head>
 <body>
-<iframe id="editor-frame" src="onlyoffice.html" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+<div class="bar">
+  <div class="brand">极</div>
+  <div class="title" id="doc-title">简极Office</div>
+  <div class="spacer"></div>
+  <button class="btn" id="btn-open" title="打开本地文档">打开</button>
+  <button class="btn" id="btn-new-doc" title="新建 Word 文档">新建文档</button>
+  <button class="btn" id="btn-new-sheet" title="新建 Excel 表格">新建表格</button>
+  <button class="btn" id="btn-saveas" title="另存为">另存为</button>
+  <button class="btn primary" id="btn-save" title="保存 (Ctrl+S)">保存</button>
+  <button class="btn" id="btn-close" title="关闭窗口">关闭</button>
+</div>
+<div class="wrap">
+  <iframe id="editor-frame" src="onlyoffice.html" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
 </body>
 </html>

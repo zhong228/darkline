@@ -65,6 +65,15 @@ fn handle(mut stream: TcpStream, root: &Path) {
     }
     let path = line.split_whitespace().nth(1).unwrap_or("/").split('?').next().unwrap_or("/");
     let rel = decode(path).trim_start_matches('/').to_string();
+    if rel == "host.html" {
+        const HOST_HTML: &[u8] = include_bytes!("../../assets/office/host.html");
+        let head = b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ";
+        let _ = stream.write_all(head);
+        let _ = stream.write_all(HOST_HTML.len().to_string().as_bytes());
+        let _ = stream.write_all(b"\r\nConnection: close\r\n\r\n");
+        let _ = stream.write_all(HOST_HTML);
+        return;
+    }
     let full = match fs::canonicalize(root.join(&rel)) {
         Ok(p) if p.starts_with(root) || p == root => p,
         _ => { let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"); return; }

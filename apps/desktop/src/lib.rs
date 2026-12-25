@@ -401,8 +401,7 @@ pub fn run() {
         let arg = std::env::args().nth(1).unwrap_or_default();
         if arg == "--office-doc" || arg == "--office-sheet" {
             let kind = if arg == "--office-doc" { office::Kind::Doc } else { office::Kind::Sheet };
-            let _ = office::open(kind);
-            std::thread::park();
+            let _ = office::run(kind);
             return;
         }
     }

@@ -157,3 +157,7 @@ vello = { path = "vendor/vello" }
 # either side of the shared read), which Rune's shader compiler doesn't implement.
 # Match the packed clip stack rounding at the RGBA8 store across adjacent split pages.
 vello_shaders = { path = "vendor/vello_shaders" }
+# wry (only the optional `office` feature): honor WEBVIEW2_BROWSER_EXECUTABLE_FOLDER
+# so the embedded Word/Excel editors can use our bundled fixed-version WebView2
+# runtime instead of a possibly broken system evergreen runtime.
+wry = { path = "vendor/wry" }

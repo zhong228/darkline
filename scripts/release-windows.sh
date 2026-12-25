@@ -69,6 +69,12 @@ cp "$stage/$APP.exe" "$portable"
 # into it (apps/setup/build.rs).
 cp "$stage/$APP.exe" "$payload/"
 cp "$stage/$CLI.exe" "$payload/bin/"
+# Optional offline Office editors + fixed WebView2 runtime, appended as a
+# self-extracting ZIP tail to both the portable and the installed executable.
+if [ -n "${JIANJI_OFFICE_BUNDLE:-}" ] && [ -n "${JIANJI_WEBVIEW2_BUNDLE:-}" ]; then
+  resource="$out/$NAME-Office资源包-$v-windows-$label.zst"
+  python scripts/office-bundle.py "$portable" "$JIANJI_OFFICE_BUNDLE" "$JIANJI_WEBVIEW2_BUNDLE" "$resource"
+fi
 READER_SETUP_PAYLOAD=$(cygpath -w "$payload") cargo build --locked --profile "$PROFILE" -p reader-setup --target "$triple"
 cp "$bin/reader-setup.exe" "$setup"
 # Installed and uninstalled as a user would, where it can run: a runner's profile, or when asked.
