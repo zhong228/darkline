@@ -1246,7 +1246,7 @@ fn redact_cell(d: &mut EditDoc, res: &Dict, name: &[u8], base: Affine, areas: &[
     let content = d.stream_decoded(&p)?;
     let pres = d.dget(&p.dict, b"Resources").and_then(|r| r.as_dict().cloned()).unwrap_or_default();
     let terms = cx.terms;
-    let mut sub = Ctx { rects: &rects, report: &mut *cx.report, fonts: HashMap::new(), depth: cx.depth + 1, terms, mcids: Vec::new(), to_page: Affine::IDENTITY, page_box: kurbo::Rect::ZERO, raster: Vec::new(), type3: HashMap::new() };
+    let mut sub = Ctx { rects: &rects, report: &mut *cx.report, fonts: HashMap::new(), depth: cx.depth + 1, terms, mcids: Vec::new(), to_page: Affine::IDENTITY, page_box: kurbo::Rect::ZERO, raster: Vec::new(), type3: HashMap::new(), paper_inpaint: cx.paper_inpaint };
     let (ops, added) = rewrite(d, parse(&content), &pres, Affine::IDENTITY, &mut sub)?;
     let pres = prune_resources(d, &pres, &ops, &added, &[]).0;
     let mut nd = p.dict.clone();
@@ -1295,6 +1295,7 @@ fn unset_pictured(out: &mut [Operation], pictured: &std::collections::HashSet<Ve
 /// `img`'s pixels with those under `areas` (page space) set to `value` in each colour channel (the
 /// alpha of gray+alpha and RGBA data left), or None when none are.
 /// How pixels under a redaction area are painted in an image.
+#[derive(Clone, Copy)]
 enum ImageFill {
     /// Upstream's flat grey value (black for redaction, white for soft masks).
     Solid(u8),
@@ -1324,7 +1325,7 @@ fn paint_image(img: &RedactImage, areas: &[[f64; 4]], fill: ImageFill) -> Option
         let y1 = pts.iter().map(|p| p.y).fold(f64::NEG_INFINITY, f64::max).ceil().min(img.height as f64) as u32;
         for y in y0..y1 {
             for x in x0..x1 {
-                mask[y * w + x] = true;
+                mask[y as usize * w + x as usize] = true;
                 any = true;
             }
         }
