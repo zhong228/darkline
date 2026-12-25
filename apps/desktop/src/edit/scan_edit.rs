@@ -82,6 +82,8 @@ pub struct EditBox {
     pub changed: bool,
     /// Sampled paper colour around this box, so erasing and editing match the scan's background.
     pub paper: [f64; 3],
+    /// Sampled ink colour of the original glyphs, so rewritten text matches the scan exactly.
+    pub ink: [f64; 3],
 }
 
 /// WPS-style 「编辑文字」 session for one page.
@@ -101,6 +103,8 @@ pub struct PageEdit {
     pub hover_handle: Option<usize>,
     pub hover_box: Option<usize>,
     pub note: Option<String>,
+    /// True while the page's OCR pass is running; the bar shows progress instead of boxes.
+    pub scanning: bool,
 }
 
 struct Grab {
@@ -156,10 +160,11 @@ pub fn typing(s: &App) -> bool {
         || s.edit.scan_edit.mode.as_ref().is_some_and(|m| m.active)
 }
 
-/// Convert the OCR box height to a matching point size. OCR boxes include leading and padding,
-/// so the printed glyphs are roughly three quarters of the box height.
+/// Convert the OCR box height to a matching point size. A CJK glyph fills about 0.9 of its em,
+/// and the recogniser's box hugs the glyphs, so the point size is close to the box height: the
+/// old 0.72 factor made every rewritten line visibly smaller than the scanned original.
 fn fit_size(rect: [f64; 4]) -> f64 {
-    ((rect[3] - rect[1]) * 0.72).round().clamp(6.0, 72.0)
+    ((rect[3] - rect[1]) * 0.95).round().clamp(6.0, 72.0)
 }
 
 /// Keep the edit registry on the tab it belongs to; switching tabs never shows another tab's boxes.
@@ -264,36 +269,94 @@ pub fn open(s: &mut App) {
 
 // ---- WPS-style whole-page text edit mode ----
 
-/// Enter WPS-style 「编辑文字」 on the page in view: OCR it and show all recognised lines as
-/// editable text boxes. The contextual text-edit bar replaces the normal Ribbon while active.
+/// Enter WPS-style 「编辑文字」 on the page in view. WPS first scans the whole page with visible
+/// progress, then frames every recognised line as an editable text box. Recognition is queued on
+/// the OCR worker (never on the UI thread); `tick` turns the result into boxes when it arrives.
 pub fn enter_page_edit(s: &mut App) {
     sync_tab(s);
     let Some(tab) = s.tab() else { return };
     let (tab_id, page) = (tab.id, tab.view.vis.current);
     let Some(doc) = tab.doc.clone() else { return };
-    s.ocr.recognizer().recognize(&doc, page, &reader_core::CancelToken::new());
-    let Ok(tp) = doc.text_page(page) else { return };
+    // A page the recogniser already knows can be framed at once.
+    let ready = doc.text_page(page).ok().is_some_and(|tp| !tp.lines.is_empty());
+    {
+        let st = &mut s.edit.scan_edit;
+        st.picked = None;
+        st.grab = None;
+        st.page_text = TextEdit::default();
+        st.mode = Some(PageEdit { page, tab: tab_id, boxes: Vec::new(), selected: 0,
+            active: false, deleted: Vec::new(), grab: None, adding: false,
+            hover_handle: None, hover_box: None,
+            note: (!ready).then(|| "正在准备识别本页文字…".into()), scanning: !ready });
+    }
+    if ready {
+        build_boxes(s);
+    } else {
+        crate::ocr::recognize_page(s);
+    }
+}
+
+/// Build the line boxes once the page's OCR pass is done. Sampling paper and ink from the shown
+/// tiles is what makes a later rewrite indistinguishable from the original scan.
+fn build_boxes(s: &mut App) {
+    let Some(mut m) = s.edit.scan_edit.mode.take() else { return };
+    let Some(doc) = s.tab().and_then(|t| t.doc.clone()) else {
+        s.edit.scan_edit.mode = Some(m); return;
+    };
+    let Ok(tp) = doc.text_page(m.page) else {
+        s.edit.scan_edit.mode = Some(m); return;
+    };
     let mut boxes = Vec::new();
     for line in &tp.lines {
         let text = tp.text_range(line.chars.clone()).trim().to_string();
         if text.is_empty() { continue; }
         let r = line.bbox;
-        let rect = [r.x0 as f64 - 1.0, r.y0 as f64 - 1.0, r.x1 as f64 + 1.0, r.y1 as f64 + 1.0];
+        let rect = [r.x0 as f64 - 0.5, r.y0 as f64 - 0.5, r.x1 as f64 + 0.5, r.y1 as f64 + 0.5];
         let size = fit_size(rect);
+        let paper = sample_paper(s, m.page, rect);
+        let ink = sample_ink(s, m.page, rect);
         boxes.push(EditBox { rect, origin: rect, text: text.clone(), original: text,
-            font: 0, size, bold: false, colour: 0, editing: None, changed: false, paper: [1.0; 3] });
+            font: 0, size, bold: false, colour: 0, editing: None, changed: false, paper, ink });
     }
-    if boxes.is_empty() {
-        s.edit.error = Some("这一页没有识别到文字，请先点「识别本页文字」".into());
-        return;
+    m.boxes = boxes;
+    m.scanning = false;
+    m.note = if m.boxes.is_empty() { Some("这一页没有识别到文字，请先点「识别本页文字」".into()) } else { None };
+    s.edit.scan_edit.mode = Some(m);
+}
+
+/// Advance a running OCR pass. Called from `app::poll` so the progress is visible and the boxes
+/// appear the moment recognition finishes, without ever blocking the UI thread.
+pub fn tick(s: &mut App) -> bool {
+    let (page, tab_id, old_note) = match s.edit.scan_edit.mode.as_ref() {
+        Some(m) if m.scanning => (m.page, m.tab, m.note.clone()),
+        _ => return false,
+    };
+    if s.tab().map(|t| t.id) != Some(tab_id) {
+        s.edit.scan_edit.mode = None;
+        return true;
     }
-    let st = &mut s.edit.scan_edit;
-    st.picked = None;
-    st.grab = None;
-    st.page_text = TextEdit::default();
-    st.mode = Some(PageEdit { page, tab: tab_id, boxes, selected: 0, active: false,
-        deleted: Vec::new(), grab: None, adding: false,
-        hover_handle: None, hover_box: None, note: None });
+    let Some(doc) = s.tab().and_then(|t| t.doc.clone()) else { return false };
+    let state = s.ocr.state(doc.id(), page);
+    let note = match state {
+        Some(crate::ocr::State::Queued) => "正在排队识别本页文字…",
+        Some(crate::ocr::State::Running) => "正在扫描本页文字…",
+        Some(crate::ocr::State::Failed) | Some(crate::ocr::State::Unavailable) => {
+            s.edit.scan_edit.mode = None;
+            s.edit.error = Some("文字识别未完成，请先在「扫描件」里点「识别本页文字」".into());
+            return true;
+        }
+        _ => "正在整理识别出的文字…",
+    };
+    let has_lines = doc.text_page(page).ok().is_some_and(|tp| !tp.lines.is_empty());
+    if has_lines || matches!(state, Some(crate::ocr::State::Done(_) | crate::ocr::State::Nothing)) {
+        build_boxes(s);
+        return true;
+    }
+    if old_note.as_deref() != Some(note) {
+        if let Some(m) = s.edit.scan_edit.mode.as_mut() { m.note = Some(note.into()); }
+        return true;
+    }
+    false
 }
 
 /// Leave page edit mode without applying anything.
@@ -372,6 +435,50 @@ fn sample_paper(s: &App, page: usize, rect: [f64; 4]) -> [f64; 3] {
     [sum[0] / n as f64 / 255.0, sum[1] / n as f64 / 255.0, sum[2] / n as f64 / 255.0]
 }
 
+/// Sample the ink colour of the glyphs inside `rect` from the page's rendered tiles. This is what
+/// lets a rewritten line keep the exact grey/black of the scan instead of a hardcoded black.
+fn sample_ink(s: &App, page: usize, rect: [f64; 4]) -> [f64; 3] {
+    let Some(tab) = s.tab() else { return [0.0; 3]; };
+    let rs = (tab.view.layout.zoom * s.scale) as f64;
+    if rs <= 0.0 { return [0.0; 3]; }
+    let (cx, cy) = ((rect[0] + rect[2]) * 0.5 * rs, (rect[1] + rect[3]) * 0.5 * rs);
+    let (x0, x1, y0, y1) = (rect[0] * rs, rect[2] * rs, rect[1] * rs, rect[3] * rs);
+    let (mut sum, mut n) = ([0.0_f64; 3], 0_u64);
+    for (key, shown) in &s.tiles {
+        if key.page as usize != page { continue; }
+        let Some(px) = shown.px.as_ref() else { continue };
+        let (sx, sy) = (shown.x as f64, shown.y as f64);
+        if cx < sx || cx >= sx + shown.w as f64 || cy < sy || cy >= sy + shown.h as f64 { continue; }
+        let _ = px.with_rgba(|w, h, rgba| {
+            let mut y = y0;
+            while y <= y1 {
+                let mut x = x0;
+                while x <= x1 {
+                    let (ix, iy) = ((x - sx).round() as i32, (y - sy).round() as i32);
+                    if ix >= 0 && iy >= 0 && ix < w as i32 && iy < h as i32 {
+                        let o = (iy as usize * w as usize + ix as usize) * 4;
+                        if o + 3 < rgba.len() {
+                            let (r, g, b) = (rgba[o], rgba[o + 1], rgba[o + 2]);
+                            let (lo, hi) = (r.min(g).min(b), r.max(g).max(b));
+                            // Ink, not paper: dark and near-neutral, so a red stamp nearby can't
+                            // tint the whole line.
+                            if (r as u32) + (g as u32) + (b as u32) < 390 && (hi - lo) < 70 {
+                                sum[0] += r as f64; sum[1] += g as f64; sum[2] += b as f64;
+                                n += 1;
+                            }
+                        }
+                    }
+                    x += 2.0;
+                }
+                y += 2.0;
+            }
+        });
+        break;
+    }
+    if n == 0 { return [0.0; 3]; }
+    [sum[0] / n as f64 / 255.0, sum[1] / n as f64 / 255.0, sum[2] / n as f64 / 255.0]
+}
+
 fn box_size_from_edit(s: &App) -> f64 {
     s.edit.scan_edit.size.text.trim().parse::<f64>().unwrap_or(12.0).clamp(6.0, 72.0)
 }
@@ -412,11 +519,19 @@ pub fn commit_page_edit(s: &mut App) {
     for b in &m.boxes {
         if !b.changed || b.text.trim().is_empty() { continue; }
         let font = chosen_font(b.font, b.bold);
-        let color = COLOURS.get(b.colour).map(|c| c.1).unwrap_or([0.0, 0.0, 0.0]);
+        // Ink sampled from this very line, so the rewrite matches the scan's grey/black exactly.
+        let color = b.ink;
+        // Fit the rewritten line to the original line's width: CJK glyphs are roughly square, so
+        // a small per-character spacing closes the gap without changing the point size. Keep just
+        // under the box width so `add_text` never wraps a one-line edit onto a hidden second line.
+        let n = b.text.chars().count().max(1);
+        let w = (b.rect[2] - b.rect[0]).max(1.0);
+        let spacing = ((w * 0.97 - n as f64 * b.size) / (n.saturating_sub(1).max(1) as f64))
+            .clamp(-2.0, 8.0);
         let item = edit::fonts::TextBox {
             text: b.text.clone(), rect: b.rect, font: font.clone(), size: b.size, line_height: 1.0,
             color, opacity: 1.0, align: edit::Align::Left, rotate_deg: 0.0,
-            under: false, ocg: None, invisible: false, letter_spacing: 0.0,
+            under: false, ocg: None, invisible: false, letter_spacing: spacing,
         };
         // A chosen font may be missing on this machine: fall back to a common family so the
         // erased word is never left blank.
@@ -438,6 +553,29 @@ pub fn commit_page_edit(s: &mut App) {
 /// The contextual WPS-style text-edit bar shown in place of the Ribbon while editing a page.
 pub fn page_edit_bar(s: &App, k: &Kit) -> Option<El> {
     let m = s.edit.scan_edit.mode.as_ref()?;
+    // WPS scans the page first and shows its progress before any text box appears.
+    if m.scanning {
+        let note = m.note.as_deref().unwrap_or("正在扫描本页文字…");
+        let state = s.tab().and_then(|t| t.doc.as_ref())
+            .and_then(|doc| s.ocr.state(doc.id(), m.page));
+        let pct = match state {
+            Some(crate::ocr::State::Queued) => 0.12,
+            Some(crate::ocr::State::Running) => 0.62,
+            Some(crate::ocr::State::Done(_)) => 0.92,
+            _ => 0.30,
+        };
+        let row_bar = row().key("page-edit-progress-row").w_full().gap(10.0).center_y().px(14.0).py(10.0)
+            .child(text("编辑文字").font(k.ty.body_medium).color(k.c.text_strong))
+            .child(el().key("page-edit-rule").w(1.0).h(26.0).fill(k.c.border_muted))
+            .child(text(note.to_string()).font(k.ty.small).color(k.c.text_muted))
+            .child(el().key("page-edit-progress-fill").w(180.0 * pct).h(6.0).radius(3.0).fill(k.c.border_focus))
+            .child(el().key("page-edit-progress-rest").w(180.0 * (1.0 - pct)).h(6.0).radius(3.0).fill(k.c.border_muted))
+            .child(Button::new("取消").variant(ButtonVariant::Ghost).control_size(ControlSize::Small)
+                .on_press(cancel_page_edit).build(k).key("page-edit-scan-cancel"));
+        return Some(col().key("page-edit-shell").w_full().min_h(68.0)
+            .child(row_bar)
+            .child(el().key("page-edit-foot").w_full().h(1.0).fill(k.c.border_muted)));
+    }
     let b = selected_box(m);
     let font_at = b.map(|b| b.font).unwrap_or(s.edit.scan_edit.font);
     let bold_at = b.map(|b| b.bold).unwrap_or(s.edit.scan_edit.bold);
@@ -472,7 +610,7 @@ pub fn page_edit_bar(s: &App, k: &Kit) -> Option<El> {
             .variant(if i == colour_at { ButtonVariant::Submit } else { ButtonVariant::GhostMuted })
             .control_size(ControlSize::Small)
             .on_press(move |s: &mut App| {
-                apply_style_to_selected(s, |b| b.colour = i);
+                apply_style_to_selected(s, |b| { b.colour = i; b.ink = c; });
                 s.edit.scan_edit.colour = i;
             })
             .build(k).key(format!("page-edit-colour-{i}")).child(dot)
@@ -534,6 +672,16 @@ fn handle_at(r: &[f64; 4], pt: [f64; 2], z: f32) -> Option<usize> {
     handle_points(r).iter().position(|c| (c[0] - pt[0]).abs() <= reach && (c[1] - pt[1]).abs() <= reach)
 }
 
+/// Byte offset of the character nearest `pt` in a line box, for placing the caret where WPS would.
+fn caret_at(b: &EditBox, pt: [f64; 2]) -> usize {
+    let n = b.text.chars().count();
+    if n == 0 { return 0; }
+    let w = (b.rect[2] - b.rect[0]).max(1.0);
+    let f = ((pt[0] - b.rect[0]) / w).clamp(0.0, 1.0);
+    let k = (f * n as f64).round() as usize;
+    b.text.char_indices().nth(k).map(|(i, _)| i).unwrap_or(b.text.len())
+}
+
 fn inside(r: &[f64; 4], pt: [f64; 2], z: f32) -> bool {
     let t = (4.0 / z) as f64;
     pt[0] >= r[0] - t && pt[0] <= r[2] + t && pt[1] >= r[1] - t && pt[1] <= r[3] + t
@@ -589,20 +737,6 @@ pub fn on_drag(s: &mut App, page: usize, pt: [f64; 2], d: &Drag) -> bool {
     // Whole-page WPS edit mode takes priority over single-word picking.
     if s.edit.scan_edit.mode.as_ref().is_some_and(|m| m.page == page) {
         let room = page_room(s, page);
-        // On a press, locate the exact character under the pointer so a click edits one character,
-        // not the whole OCR line.
-        let char_hit = if d.phase == Phase::Down {
-            s.tab().and_then(|t| t.doc.clone()).and_then(|doc| {
-                let rec = s.ocr.recognizer();
-                rec.recognize(&doc, page, &reader_core::CancelToken::new());
-                let tp = doc.text_page(page).ok()?;
-                let p = reader_core::Point::new(pt[0] as f32, pt[1] as f32);
-                let i = tp.char_at(p)?;
-                let c = tp.chars.get(i)?;
-                let r = c.quad.bbox();
-                Some(([r.x0 as f64 - 0.5, r.y0 as f64 - 0.5, r.x1 as f64 + 0.5, r.y1 as f64 + 0.5], c.c.to_string()))
-            })
-        } else { None };
         let (cur_font, cur_size, cur_bold, cur_colour) = {
             let st = &s.edit.scan_edit;
             (st.font, box_size_from_edit(s), st.bold, st.colour)
@@ -622,7 +756,8 @@ pub fn on_drag(s: &mut App, page: usize, pt: [f64; 2], d: &Drag) -> bool {
                     let rect = [pt[0], pt[1], (pt[0] + 80.0).min(room[2]), (pt[1] + 20.0).min(room[3])];
                     m.boxes.push(EditBox { rect, origin: rect, text: String::new(), original: String::new(),
                         font: add_font, size: add_size, bold: add_bold, colour: add_colour,
-                        editing: None, changed: true, paper: sample_paper(s, page, rect) });
+                        editing: None, changed: true, paper: sample_paper(s, page, rect),
+                        ink: sample_ink(s, page, rect) });
                     m.selected = m.boxes.len() - 1;
                     s.edit.scan_edit.page_text = TextEdit::default();
                     s.edit.scan_edit.page_text.focused = true;
@@ -635,25 +770,15 @@ pub fn on_drag(s: &mut App, page: usize, pt: [f64; 2], d: &Drag) -> bool {
                     m.grab = Some(Grab { from: pt, start, rect: start, handle: Some(h), room, going: false });
                     true
                 } else if let Some(i) = m.boxes.iter().position(|b| inside(&b.rect, pt, z)) {
+                    // WPS frames whole lines/sentences and puts the caret at the clicked word:
+                    // the box, its font, size and ink all stay as the original scan had them.
                     m.active = true;
                     m.selected = i;
-                    // Narrow an unedited line box to the single clicked character.
-                    if !m.boxes[i].changed
-                        && let Some((rect, ch)) = char_hit.as_ref()
-                        && rect[0] >= m.boxes[i].rect[0] - 2.0
-                        && rect[2] <= m.boxes[i].rect[2] + 2.0
-                        && rect[1] >= m.boxes[i].rect[1] - 2.0
-                        && rect[3] <= m.boxes[i].rect[3] + 2.0
-                    {
-                        m.boxes[i].rect = *rect;
-                        m.boxes[i].origin = *rect;
-                        m.boxes[i].text = ch.clone();
-                        m.boxes[i].original = ch.clone();
-                    }
                     m.boxes[i].paper = sample_paper(s, page, m.boxes[i].rect);
                     sync_style_from(&mut s.edit.scan_edit, &m.boxes[i]);
                     let mut te = TextEdit::new(m.boxes[i].text.clone());
-                    te.set_selection(te.text.len(), te.text.len());
+                    let caret = caret_at(&m.boxes[i], pt);
+                    te.set_selection(caret, caret);
                     te.focused = true;
                     s.edit.scan_edit.page_text = te;
                     s.edit.scan_edit.focus_inline = true;
@@ -800,17 +925,18 @@ pub fn cursor(s: &App) -> Option<Cursor> {
 pub fn overlay(s: &App, i: usize, z: f32, k: &Kit, mut e: El) -> El {
     let paper = crate::chrome::kit(false);
     if let Some(m) = s.edit.scan_edit.mode.as_ref().filter(|m| m.page == i) {
-        // Entering edit mode draws nothing over the scan: the original page (including its title)
-        // stays untouched until the person clicks a character. Even then only a thin frame and
-        // 8 handles are drawn, with a transparent body so the scanned glyphs remain visible.
+        // WPS frames every recognised line with a hairline text box once the scan is done, with a
+        // fully transparent body: the original glyphs (and the title) stay exactly where they
+        // are, nothing is covered, and the person can click any line to edit it.
         if !m.active {
-            if let Some(h) = m.hover_box
-                && let Some(b) = m.boxes.get(h)
-            {
-                let [x0, y0, x1, y1] = b.rect.map(|v| v as f32 * z);
-                e = e.child(el().key("page-edit-hover")
-                    .absolute(x0, y0).size((x1 - x0).max(12.0), (y1 - y0).max(12.0))
-                    .border(1.0, Color { a: 0.45, ..k.c.border_focus }));
+            if !m.scanning {
+                for (n, b) in m.boxes.iter().enumerate() {
+                    let [x0, y0, x1, y1] = b.rect.map(|v| v as f32 * z);
+                    let hovered = m.hover_box == Some(n);
+                    e = e.child(el().key(format!("page-edit-line-{n}"))
+                        .absolute(x0, y0).size((x1 - x0).max(8.0), (y1 - y0).max(8.0))
+                        .border(1.0, Color { a: if hovered { 0.55 } else { 0.20 }, ..k.c.border_focus }));
+                }
             }
             return e;
         }
@@ -819,8 +945,9 @@ pub fn overlay(s: &App, i: usize, z: f32, k: &Kit, mut e: El) -> El {
             let w = (x1 - x0).max(40.0);
             let h = (y1 - y0).max(18.0);
             let bg = Color { r: b.paper[0] as f32, g: b.paper[1] as f32, b: b.paper[2] as f32, a: 1.0 };
-            let ink = COLOURS.get(b.colour).map(|c| c.1).unwrap_or([0.0; 3]);
-            let ink = Color { r: ink[0] as f32, g: ink[1] as f32, b: ink[2] as f32, a: 1.0 };
+            // The inline editor uses the sampled ink of this line, so the words look identical to
+            // the scanned glyphs underneath while the person types.
+            let ink = Color { r: b.ink[0] as f32, g: b.ink[1] as f32, b: b.ink[2] as f32, a: 1.0 };
             // WPS-style inline editor: the words are edited right where they sit on the page,
             // on a paper-matched background, with only a thin focus line and 8 handles.
             let style = TextStyle { size: (b.size as f32 * z).max(8.0), weight: if b.bold { 700.0 } else { 400.0 }, line_height: h, ..k.ty.ui };
@@ -870,7 +997,8 @@ pub fn overlay(s: &App, i: usize, z: f32, k: &Kit, mut e: El) -> El {
                 mini = mini.child(el().key(format!("scan-edit-inline-colour-{ci}")).size(14.0, 14.0).radius(7.0)
                     .fill(c).border(1.0, k.c.border_base).cursor(Cursor::Pointer)
                     .on_press(move |s: &mut App| {
-                        apply_style_to_selected(s, |b| b.colour = ci);
+                        let rgb = COLOURS[ci].1;
+                        apply_style_to_selected(s, |b| { b.colour = ci; b.ink = rgb; });
                         s.edit.scan_edit.colour = ci;
                     }));
             }
@@ -1142,8 +1270,8 @@ mod tests {
 
     #[test]
     fn ocr_box_height_maps_to_matching_point_size() {
-        assert_eq!(fit_size([0.0, 0.0, 20.0, 20.0]), 14.0);
-        assert_eq!(fit_size([0.0, 0.0, 30.0, 30.0]), 22.0);
+        assert_eq!(fit_size([0.0, 0.0, 20.0, 20.0]), 19.0);
+        assert_eq!(fit_size([0.0, 0.0, 30.0, 30.0]), 29.0);
     }
 
     #[test]
@@ -1202,11 +1330,11 @@ mod tests {
             boxes: vec![
                 EditBox { rect: [10.0, 20.0, 80.0, 40.0], origin: [10.0, 20.0, 80.0, 40.0],
                     text: "第一条".into(), original: "第一条".into(), font: 0, size: 14.0,
-                    bold: false, colour: 0, editing: None, changed: false, paper: [1.0; 3] },
+                    bold: false, colour: 0, editing: None, changed: false, paper: [1.0; 3], ink: [0.0; 3] },
                 EditBox { rect: [10.0, 50.0, 80.0, 70.0], origin: [10.0, 50.0, 80.0, 70.0],
                     text: "第二条".into(), original: "第二条".into(), font: 0, size: 14.0,
-                    bold: false, colour: 0, editing: None, changed: false, paper: [1.0; 3] },
-            ], selected: 0, active: true, deleted: Vec::new(), grab: None, adding: false, hover_handle: None, hover_box: None, note: None });
+                    bold: false, colour: 0, editing: None, changed: false, paper: [1.0; 3], ink: [0.0; 3] },
+            ], selected: 0, active: true, deleted: Vec::new(), grab: None, adding: false, hover_handle: None, hover_box: None, note: None, scanning: false });
         let e = overlay(&app, 0, 1.0, &k, el());
         assert_eq!(e.children.len(), 2 + 8, "inline editor, compact format bar and 8 handles are drawn");
         assert!(page_edit_bar(&app, &k).is_some(), "contextual edit bar replaces the ribbon");
@@ -1232,11 +1360,12 @@ mod tests {
         app.edit.scan_edit.mode = Some(PageEdit { page: 0, tab: 0,
             boxes: vec![EditBox { rect: [10.0, 20.0, 80.0, 40.0], origin: [10.0, 20.0, 80.0, 40.0],
                 text: "劳动合同".into(), original: "劳动合同".into(), font: 0, size: 14.0,
-                bold: false, colour: 0, editing: None, changed: false, paper: [1.0; 3] }],
+                bold: false, colour: 0, editing: None, changed: false, paper: [1.0; 3], ink: [0.0; 3] }],
             selected: 0, active: false, deleted: Vec::new(), grab: None, adding: false,
-            hover_handle: None, hover_box: None, note: None });
-        // No box, fill, text or handle is drawn until the person clicks a character.
-        assert_eq!(overlay(&app, 0, 1.0, &k, el()).children.len(), 0);
+            hover_handle: None, hover_box: None, note: None, scanning: false });
+        // Every recognised line gets a hairline frame, transparent body, no fill and no handles
+        // until the person clicks one: the document itself is never covered or changed.
+        assert_eq!(overlay(&app, 0, 1.0, &k, el()).children.len(), 1);
         assert!(page_edit_bar(&app, &k).is_some());
         apply_style_to_selected(&mut app, |b| b.changed = true);
         assert!(!app.edit.scan_edit.mode.as_ref().unwrap().boxes[0].changed,

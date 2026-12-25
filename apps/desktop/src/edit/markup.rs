@@ -772,7 +772,20 @@ pub fn on_drag(s: &mut App, d: &mut Drag, alt: bool, shift: bool) -> bool {
     // listing, `hit`): opening it reads the file again, 17–49 ms on a 756- to 1,310-page document,
     // which a press that only selects text shouldn't pay. A save closes it.
     let under = tab.view.layout.to_page(Point::new(tab.view.scroll[0] + d.x, tab.view.scroll[1] + d.y)).0;
-    if d.phase == Phase::Down && tab.edit.editor.is_none() {
+    // Read this before dispatching (which needs `&mut App`): end the `&Tab` borrow here.
+    let editor_missing = tab.edit.editor.is_none();
+    // WPS-style scanned-text editing owns the press. The annotation-editor check below only lets
+    // a press through when it lands on an existing annotation, and an image-only page has none:
+    // without dispatching here every click on a scanned word was swallowed before scan_edit ever
+    // saw it (the root cause of "clicking the text does nothing"). Only a press needs this;
+    // Move/Up keep the original path below, which follows the drag's page.
+    if d.phase == Phase::Down
+        && let Some(pt) = page_point(s, under, d)
+        && super::scan_edit::on_drag(s, under, pt, d)
+    {
+        return true;
+    }
+    if d.phase == Phase::Down && editor_missing {
         if !busy(s) && page_point(s, under, d).and_then(|pt| hit(s, under, pt)).is_none() {
             return false;
         }
@@ -792,7 +805,8 @@ pub fn on_drag(s: &mut App, d: &mut Drag, alt: bool, shift: bool) -> bool {
         _ => under,
     };
     let Some(pt) = page_point(s, page, d) else { return false };
-    if super::scan_edit::on_drag(s, page, pt, d) { return true; }
+    // Presses were dispatched above (before the annotation-editor early return).
+    if d.phase != Phase::Down && super::scan_edit::on_drag(s, page, pt, d) { return true; }
     if super::stamping::on_drag(s, page, pt, d) || super::sign::on_drag(s, page, pt, d) || super::picture::on_drag(s, page, pt, d) {
         return true;
     }

@@ -745,6 +745,9 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     if std::mem::take(&mut s.edit.scan_edit.focus_inline) {
         tx.focus_when_shown("scan-edit-inline-input", false);
     }
+    // WPS-style scanned-text editing: keep the OCR progress visible and frame the lines as soon
+    // as the worker recognises them, without blocking the UI thread.
+    changed |= crate::edit::scan_edit::tick(s);
     changed |= crate::keymap::alt_menu(s, tx);
     if !s.polled {
         s.polled = true;
