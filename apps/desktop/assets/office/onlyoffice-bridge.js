@@ -101,7 +101,15 @@
       documentType: kindOf(ext),
       editorConfig: {
         lang: 'zh-CN',
-        user: { name: '简极Office', id: 'jianji-local' }
+        user: { name: '简极Office', id: 'jianji-local' },
+        customization: {
+          // The spreadsheet editor greets the user with a bubble over a ribbon
+          // button every time a document is opened, and it covers a good part
+          // of the toolbar. `featuresTips` is the editors' own switch for those
+          // bubbles, so turning it off is a supported setting rather than a
+          // patch on their pages.
+          features: { featuresTips: false }
+        }
       },
       height: '100%',
       width: '100%'

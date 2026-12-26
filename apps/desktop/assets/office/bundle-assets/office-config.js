@@ -91,7 +91,19 @@
         const config = {
             document: buildDocumentConfig(record, options.blobUrl),
             documentType: documentType,
-            editorConfig: { mode: DEFAULT_MODE, lang: DEFAULT_LANG, user: localUser() }
+            editorConfig: {
+                mode: DEFAULT_MODE,
+                lang: DEFAULT_LANG,
+                user: localUser(),
+                customization: {
+                    // The spreadsheet editor greets the user with a bubble over
+                    // a ribbon button every time a document is opened, and it
+                    // covers a good part of the toolbar. `featuresTips` is the
+                    // editors' own switch for those bubbles, so turning it off
+                    // is a supported setting rather than a patch on their pages.
+                    features: { featuresTips: false }
+                }
+            }
         }
         if (shouldOpenFromBinary(documentType, options.blobUrl)) {
             config.localOpenFromBinary = true
