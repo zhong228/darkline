@@ -1,6 +1,6 @@
 [package]
 name = "reader-desktop"
-version = "1.5.0-beta.22"
+version = "1.5.0-beta.26"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -21,7 +21,7 @@ path = "src/main.rs"
 # can't do: `--no-default-features`.
 default = ["gpu", "threads", "fs", "system-fonts", "ocr-native", "printing", "scanner", "agents", "updates", "office"]
 # Embedded WebView2 host for Word / Excel editing (src/office).
-office = ["dep:wry", "dep:tao", "dep:base64", "dep:url", "dep:zip"]
+office = ["dep:wry", "dep:webview2-com", "dep:tao", "dep:base64", "dep:url", "dep:zip"]
 # The optional GPU page renderer, switched on at run time (`READER_GPU=1`, see src/gpu.rs).
 gpu = ["reader-rune-view/gpu", "reader-plugins/gpu"]
 # A pseudo-language beside the real ones (accented, longer), to find words that are cut short.
@@ -163,6 +163,9 @@ windows-future = "0.3"
 zstd = { version = "0.13", default-features = false }
 # Embedded WebView2 host for the Word / Excel editors (src/office).
 wry = { version = "0.58", optional = true }
+# The browser environment the embedded editors share (WebView2 allows one per
+# user data folder), named so the app can hold on to it.
+webview2-com = { version = "0.39", optional = true }
 tao = { version = "0.38", optional = true }
 url = { version = "2", optional = true }
 zip = { version = "9", default-features = false, features = ["deflate-flate2"], optional = true }

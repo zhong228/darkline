@@ -163,6 +163,8 @@ pub struct App {
     pub active: usize,
     /// The tab strip's layout and groups, kept with the session.
     pub tab_layout: TabLayout,
+    /// Whether the window is kept above other windows (the titlebar's pin button).
+    pub always_on_top: bool,
     pub tab_groups: Vec<TabGroup>,
     pub next_id: u64,
     pub renderer: Arc<PageRenderer>,
@@ -216,6 +218,13 @@ pub struct App {
     pub gpu: Option<crate::gpu::Scenes>,
     /// Tabs whose documents open after the first page is on screen.
     pub deferred: Vec<(u64, PathBuf)>,
+    /// Word and Excel files waiting to open in their editor (`office::tick`).
+    ///
+    /// A file's kind is known where it is opened, but the tab that holds it
+    /// needs the window's own `Tx`, which most callers do not have. They leave
+    /// the file here and the next frame opens it.
+    #[cfg(feature = "office")]
+    pub pending_office: Vec<(crate::office::Kind, PathBuf)>,
     /// Deferred work (other tabs, text, OCR) has been let go.
     pub released: bool,
     /// A tab being dragged in the tab strip.
@@ -432,6 +441,7 @@ pub fn init_with(headless: bool) -> App {
         tabs: Vec::new(),
         active: 0,
         tab_layout: TabLayout::default(),
+        always_on_top: false,
         tab_groups: Vec::new(),
         next_id: 1,
         renderer: boot.map(|b| b.renderer.clone()).unwrap_or_else(|| Arc::new(crate::background::page_renderer(RENDER_BUDGET))),
@@ -477,6 +487,8 @@ pub fn init_with(headless: bool) -> App {
         sharp_since: None,
         jump: None,
         deferred: Vec::new(),
+        #[cfg(feature = "office")]
+        pending_office: Vec::new(),
         released: false,
         tab_drag: Default::default(),
         rail: Default::default(),
@@ -561,6 +573,16 @@ pub fn init_with(headless: bool) -> App {
         app.tab_layout = b.tab_layout;
         app.tab_groups = b.tab_groups.clone();
         for t in b.tabs.lock().unwrap().drain(..) {
+            // A Word/Excel tab restored from the session belongs to its editor,
+            // not to the PDF reader: trying to parse it here shows "not a PDF".
+            #[cfg(feature = "office")]
+            if let Some(kind) = crate::office::Kind::for_path(&t.path) {
+                if !app.pending_office.iter().any(|(_, p)| p == &t.path) {
+                    app.pending_office.push((kind, t.path.clone()));
+                }
+                app.next_id = app.next_id.max(t.id + 1);
+                continue;
+            }
             let mut tab = Tab::new(t.id, t.path.clone());
             tab.view.fit = t.fit;
             tab.view.restore = t.restore;
@@ -575,6 +597,22 @@ pub fn init_with(headless: bool) -> App {
                 tab.second = Some(v);
             }
             app.tabs.push(tab);
+        }
+        // Files named on the command line (double-clicked in Explorer, passed by
+        // the file association) are opened last so they end up in front, instead
+        // of being hidden behind the tabs restored from the previous session.
+        #[cfg(feature = "office")]
+        {
+            for path in &b.office_files {
+                if let Some(kind) = crate::office::Kind::for_path(path) {
+                    // If the session already queued this file, move it to the
+                    // end so the file named on the command line ends up active.
+                    if let Some(i) = app.pending_office.iter().position(|(_, p)| p == path) {
+                        app.pending_office.remove(i);
+                    }
+                    app.pending_office.push((kind, path.clone()));
+                }
+            }
         }
         app.prune_tab_groups();
         app.active = b.active.min(app.tabs.len().saturating_sub(1));
@@ -1061,6 +1099,13 @@ impl App {
     /// comes forward and the Start tab goes.
     pub fn open_path(&mut self, path: PathBuf) {
         let path = std::fs::canonicalize(&path).unwrap_or(path);
+        // A Word or Excel file opens in its editor, not in the PDF reader:
+        // one product, one window, and each file in the tool that reads it.
+        #[cfg(feature = "office")]
+        if let Some(kind) = crate::office::Kind::for_path(&path) {
+            self.open_office(path, kind);
+            return;
+        }
         let start = self.tab().filter(|t| t.start && !crate::split::choosing(self)).map(|t| t.id);
         if let Some(i) = self.tabs.iter().position(|t| !t.start && t.path == path) {
             if !crate::split::into_chooser(self, i) {
@@ -1096,6 +1141,30 @@ impl App {
         self.start_open(id, path);
         crate::edit::sync_panel(self);
         self.mark_dirty();
+    }
+
+    /// A Word or Excel file, opening in its editor.
+    ///
+    /// A file already open in a tab is brought forward rather than opened
+    /// twice; anything else waits for the next frame, which has the window's
+    /// own `Tx` to open the tab with.
+    #[cfg(feature = "office")]
+    pub fn open_office(&mut self, path: PathBuf, kind: crate::office::Kind) {
+        if let Some(i) = self.tabs.iter().position(|t| {
+            t.office.as_ref().is_some_and(|o| o.kind == kind) && t.path == path
+        }) {
+            self.activate(i);
+            return;
+        }
+        // The launch preload, restored session and Rune's launch-args callback
+        // can all name the same file: queue it once, but move it to the end so
+        // the file the user just opened ends up in front of restored tabs.
+        if let Some(i) = self.pending_office.iter().position(|(_, p)| p == &path) {
+            let entry = self.pending_office.remove(i);
+            self.pending_office.push(entry);
+            return;
+        }
+        self.pending_office.push((kind, path));
     }
 
     /// Tab `id`'s file in another tab, at the end, where the first is (page, zoom, fit and

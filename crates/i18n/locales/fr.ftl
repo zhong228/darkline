@@ -705,7 +705,7 @@ ocr-models-stopped = le téléchargement s’est interrompu (curl { $code })
 ocr-models-no-curl = curl n’est pas installé
 ocr-models-damaged = un fichier est arrivé endommagé
 link-not-opened = { $address } (non ouvert)
-open-dialog-title = Ouvrir un PDF
+open-dialog-title = Ouvrir un fichier
 key-ctrl = Ctrl
 key-alt = Alt
 print-orientation = Choisir l’orientation d’impression
@@ -870,7 +870,7 @@ sys-resize-window = Redimensionner la fenêtre
 sys-power-off = Éteindre
 sys-terminal = Terminal
 sys-workspaces = Espaces de travail
-about-tagline = Un lecteur PDF rapide, gratuit et natif.
+about-tagline = Une suite bureautique locale, rapide et gratuite pour Word, Excel et PDF.
 about-version = Version { $version }
 about-copy-version = Copier la version
 about-copied = Copié
@@ -1558,8 +1558,8 @@ agents-try-again = Réessayer
 agents-stop-menu = Arrêter l’agent
 agents-resume-menu = Reprendre l’agent
 setup-title = Installation de { $name }
-setup-tagline = Un lecteur PDF rapide
-desktop-generic-name = Lecteur PDF
+setup-tagline = Documents · Tableurs · PDF
+desktop-generic-name = Suite bureautique
 setup-install = Installer
 setup-uninstall = Désinstaller
 setup-try-again = Réessayer
@@ -3457,3 +3457,52 @@ scan-edit-size = Size (pt, blank = match original)
 
 office-new-doc = Nouveau document Word
 office-new-sheet = Nouveau classeur Excel
+office-new-pdf = Nouveau document PDF
+
+# The Home hub (start.rs): the first screen, in every language.
+
+# The Home hub (start.rs): the first screen, in every language.
+hub-seal = 極
+hub-tagline = Textes · Tableurs · PDF
+hub-home = Accueil
+hub-docs = Documents Word
+hub-sheets = Tableurs
+hub-pdfs = Documents PDF
+hub-open-local = Ouvrir un fichier local
+hub-new-document = Nouveau document
+hub-new = Nouveau
+hub-open = Ouvrir
+hub-search = Rechercher dans les fichiers récents…
+hub-new-word = Nouveau document Word
+hub-new-sheet = Nouveau tableur
+hub-new-pdf = Nouveau document PDF
+hub-new-word-about = docx · mise en page complète
+hub-new-sheet-about = xlsx · formules et graphiques
+hub-new-pdf-about = Annoter · Modifier · OCR
+hub-recent = Fichiers récents
+hub-results = Résultats de recherche
+hub-open-link = Ouvrir un fichier local ›
+hub-no-recent = Aucun fichier récent
+hub-no-recent-about = Choisissez Nouveau ou Ouvrir pour commencer, ou déposez un fichier dans la fenêtre
+hub-no-match = Aucun fichier correspondant
+hub-no-match-about = Essayez un autre mot, ou utilisez Ouvrir pour choisir un fichier
+hub-note = Local et hors ligne · les fichiers restent sur cet ordinateur
+hub-actions = Actions rapides
+hub-action-open = Ouvrir un fichier local
+hub-action-merge = Fusionner des PDF
+hub-action-new-pdf = Nouveau document PDF
+hub-shortcuts = Raccourcis
+hub-shortcut-new = nouveau document
+hub-shortcut-open = ouvrir un fichier
+hub-shortcut-tabs = changer d'onglet
+hub-shortcut-save = enregistrer
+hub-today = Aujourd'hui
+hub-yesterday = Hier
+hub-days-ago = il y a { $days } jours
+hub-months-ago = il y a { $months } mois
+hub-foot = suite bureautique locale et hors ligne
+
+# System tray (src/tray.rs)
+tray-show = Afficher la fenêtre
+tray-quit = Quitter
+window-always-on-top = Garder la fenêtre au premier plan

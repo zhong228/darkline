@@ -39,10 +39,13 @@ def main():
                         zf.write(full, arcname=f"{prefix}/{rel}",
                                  compress_type=zipfile.ZIP_STORED)
         env = os.environ.copy()
-        env["RUSTUP_HOME"] = "D:/rustup"
-        env["CARGO_HOME"] = "D:/cargo"
-        env["RUSTUP_TOOLCHAIN"] = "1.99.1-x86_64-pc-windows-msvc"
-        env["PATH"] = "D:/cargo/bin;" + env.get("PATH", "")
+        # A local checkout keeps its toolchain on D:; anywhere else (CI) cargo
+        # is already on the PATH and the environment must be left alone.
+        if os.path.isdir("D:/cargo") and os.path.isdir("D:/rustup"):
+            env["RUSTUP_HOME"] = "D:/rustup"
+            env["CARGO_HOME"] = "D:/cargo"
+            env["RUSTUP_TOOLCHAIN"] = "1.99.1-x86_64-pc-windows-msvc"
+            env["PATH"] = "D:/cargo/bin;" + env.get("PATH", "")
         subprocess.run(["cargo", "run", "--quiet", "--profile", "dist", "--example", "office-pack", "--", zp, zst],
                        cwd=root, env=env, check=True)
         if zst_out:

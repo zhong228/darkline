@@ -30,8 +30,17 @@ fn uninstall_key() -> String {
     format!(r"{UNINSTALL}\{ID}")
 }
 
-fn progid() -> String {
-    format!("{ID}.pdf")
+/// The ProgIDs this install registers, with the file types each editor reads.
+/// `register.rs` used to claim only `.pdf`, so Word and Excel files never
+/// appeared in "Open with" or in Settings › Default apps for this app.
+const ASSOCIATIONS: &[(&str, &str, &[&str])] = &[
+    ("pdf", "PDF document", &["pdf"]),
+    ("word", "Word document", &["docx", "doc", "docm", "dot", "dotx", "dotm", "rtf", "odt", "fodt", "txt"]),
+    ("sheet", "Excel spreadsheet", &["xlsx", "xls", "xlsm", "xlt", "xltx", "xltm", "ods", "fods", "csv"]),
+];
+
+fn progid(kind: &str) -> String {
+    format!("{ID}.{kind}")
 }
 
 fn shortcut_name() -> String {
@@ -198,17 +207,33 @@ pub fn register(root: &Path) -> Result<(), String> {
         key.set_u32(name, value).map_err(r)?;
     }
     add_to_path(&root.join("bin")).map_err(r)?;
-    // PDF files: "Open with", and a capable handler Default apps lists.
-    let classes = format!(r"Software\Classes\{}", progid());
-    CURRENT_USER.create(&classes).and_then(|k| k.set_string("", "PDF document")).map_err(r)?;
-    CURRENT_USER.create(format!(r"{classes}\DefaultIcon")).and_then(|k| k.set_string("", format!("\"{}\",0", exe.display()))).map_err(r)?;
-    CURRENT_USER.create(format!(r"{classes}\shell\open\command")).and_then(|k| k.set_string("", open_command(&exe))).map_err(r)?;
-    CURRENT_USER.create(r"Software\Classes\.pdf\OpenWithProgids").and_then(|k| k.set_string(progid(), "")).map_err(r)?;
+    // Every format the product reads: "Open with", SupportedTypes, and a
+    // capable handler Default apps lists for each extension. Nothing is made
+    // the default without the user's choice.
+    let cmd = open_command(&exe);
+    let icon = format!("\"{}\",0", exe.display());
     let caps = format!(r"Software\{ID}\Capabilities");
+    let caps_assoc = format!(r"{caps}\FileAssociations");
+    let app_key = format!(r"Software\Classes\Applications\{}", exe.file_name().unwrap_or_default().to_string_lossy());
+    let supported = format!(r"{app_key}\SupportedTypes");
+    for &(kind, desc, exts) in ASSOCIATIONS {
+        let id = progid(kind);
+        let classes = format!(r"Software\Classes\{id}");
+        CURRENT_USER.create(&classes).and_then(|k| k.set_string("", desc)).map_err(r)?;
+        CURRENT_USER.create(format!(r"{classes}\DefaultIcon")).and_then(|k| k.set_string("", &icon)).map_err(r)?;
+        CURRENT_USER.create(format!(r"{classes}\shell\open\command")).and_then(|k| k.set_string("", &cmd)).map_err(r)?;
+        for ext in exts {
+            let dot = format!(".{ext}");
+            CURRENT_USER.create(format!(r"Software\Classes\{dot}\OpenWithProgids")).and_then(|k| k.set_string(&id, "")).map_err(r)?;
+            CURRENT_USER.create(&caps_assoc).and_then(|k| k.set_string(&dot, &id)).map_err(r)?;
+            CURRENT_USER.create(&supported).and_then(|k| k.set_string(&dot, "")).map_err(r)?;
+        }
+    }
+    CURRENT_USER.create(&app_key).and_then(|k| k.set_string("", NAME)).map_err(r)?;
+    CURRENT_USER.create(format!(r"{app_key}\shell\open\command")).and_then(|k| k.set_string("", &cmd)).map_err(r)?;
     let k = CURRENT_USER.create(&caps).map_err(r)?;
     k.set_string("ApplicationName", NAME).map_err(r)?;
     k.set_string("ApplicationDescription", reader_i18n::t::setup_tagline()).map_err(r)?;
-    CURRENT_USER.create(format!(r"{caps}\FileAssociations")).and_then(|k| k.set_string(".pdf", progid())).map_err(r)?;
     CURRENT_USER.create(r"Software\RegisteredApplications").and_then(|k| k.set_string(NAME, &caps)).map_err(r)?;
     // SAFETY: tells the shell file associations changed; no pointers.
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
@@ -232,8 +257,17 @@ pub fn unregister(root: &Path) -> Vec<String> {
     }
     note("Apps & features", gone(CURRENT_USER.remove_tree(uninstall_key())));
     note("PATH", remove_from_path(&root.join("bin")).map_err(|e| e.message()));
-    note("PDF files", gone(CURRENT_USER.remove_tree(format!(r"Software\Classes\{}", progid()))));
-    note("Open with", CURRENT_USER.create(r"Software\Classes\.pdf\OpenWithProgids").map_or(Ok(()), |k| gone(k.remove_value(progid()))));
+    for &(kind, _, exts) in ASSOCIATIONS {
+        let id = progid(kind);
+        note("File types", gone(CURRENT_USER.remove_tree(format!(r"Software\Classes\{id}"))));
+        for ext in exts {
+            let dot = format!(".{ext}");
+            note("Open with", CURRENT_USER.create(format!(r"Software\Classes\{dot}\OpenWithProgids"))
+                .map_or(Ok(()), |k| gone(k.remove_value(&id))));
+        }
+    }
+    let app_key = format!(r"Software\Classes\Applications\{}", app_exe());
+    note("Supported types", gone(CURRENT_USER.remove_tree(app_key)));
     // The app's own key holds only the setup's Capabilities: all of it goes.
     note("Default apps", gone(CURRENT_USER.remove_tree(format!(r"Software\{ID}"))));
     note("Default apps", CURRENT_USER.create(r"Software\RegisteredApplications").map_or(Ok(()), |k| gone(k.remove_value(NAME))));

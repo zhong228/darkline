@@ -10,7 +10,7 @@ permissions:
 jobs:
   release-windows:
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       CI: ""
       READER_VERIFY_INSTALL: "0"
@@ -25,8 +25,52 @@ jobs:
       - name: CLI tests
         shell: bash
         run: cargo test -p reader-cli
+      # The offline Word and Excel editors, and the browser runtime that draws
+      # them, are part of the download: a user installs the one file and the
+      # editors work, with nothing else to fetch.
+      - name: Fetch the ONLYOFFICE editors
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/onlyoffice"
+          mkdir -p "$root"
+          cd "$root"
+          # The document server package carries the editors the app frames,
+          # with their embed variants and the font cache; the desktop package
+          # is the second try. scripts/office-stage.py checks that what comes
+          # out carries everything the editors load, so a package that does
+          # not fails the build here, not in a user's window.
+          curl -L --retry 3 -o docserver.tar.xz \
+            "https://github.com/ONLYOFFICE/DesktopEditors/releases/download/v9.3.0/onlyoffice-desktopeditors-x64.tar.xz"
+          mkdir -p docserver && tar -xf docserver.tar.xz -C docserver
+          curl -L --retry 3 -o desktop.zip \
+            "https://github.com/ONLYOFFICE/DesktopEditors/releases/download/v9.3.0/DesktopEditors_x64.zip"
+          mkdir -p desktopapp
+          python -c "import zipfile; zipfile.ZipFile('desktop.zip').extractall('desktopapp')"
+          staged="$RUNNER_TEMP/office-staged"
+          for pkg in docserver desktopapp; do
+            rm -rf "$staged"
+            if python scripts/office-stage.py "$root/$pkg" "$staged"; then
+              echo "staged the editors from $pkg"
+              break
+            fi
+            echo "$pkg does not carry what the editors need; trying the next."
+          done
+          test -f "$staged/onlyoffice.html" || { echo "no package carried the editors." >&2; exit 1; }
+      - name: Fetch the fixed WebView2 runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/webview2"
+          curl -L --retry 3 -o "$RUNNER_TEMP/webview2.cab" \
+            "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/fb04cb1e-4719-4b6d-adbd-c0733f160944/Microsoft.WebView2.FixedVersionRuntime.158.0.4370.61.x64.cab"
+          expand.exe -F:* "$RUNNER_TEMP/webview2.cab" "$RUNNER_TEMP/webview2"
+          test -f "$RUNNER_TEMP/webview2/msedgewebview2.exe" || { echo "no WebView2 runtime in the cabinet." >&2; exit 1; }
       - name: Build
         shell: bash
+        env:
+          JIANJI_OFFICE_BUNDLE: ${{ runner.temp }}/office-staged
+          JIANJI_WEBVIEW2_BUNDLE: ${{ runner.temp }}/webview2
         run: bash scripts/release-windows.sh dist
       - name: Trim
         shell: bash

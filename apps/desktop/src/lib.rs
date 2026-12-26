@@ -110,6 +110,8 @@ pub mod snapshot;
 pub mod sounds;
 pub mod split;
 pub mod start;
+#[cfg(windows)]
+pub mod tray;
 pub mod store;
 #[cfg(feature = "updates")]
 pub mod updater;
@@ -141,7 +143,7 @@ pub use rune_kit;
 use rune::{AppSpec, Cx, El, PopupMenuRequest, Tx, col};
 
 /// The window size the app opens at the first time (then the session's: `boot::window_size`).
-pub const WINDOW: (f32, f32) = (1180.0, 860.0);
+pub const WINDOW: (f32, f32) = (1180.0, 760.0);
 
 pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     edit::sign::graph::motion(s, cx.is_reduced_motion());
@@ -199,15 +201,28 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
                     edit::image_pages::new_document(s, &images);
                 }
                 let pdfs: Vec<std::path::PathBuf> = other.iter().filter(|f| files::is_pdf_file(f)).cloned().collect();
-                if !pdfs.is_empty() {
-                    for f in pdfs {
-                        s.open_path(f);
-                    }
-                } else if images.is_empty()
+                // Word and Excel files dropped in open in their own editors, beside
+                // the PDFs: the same window, one tab each.
+                #[cfg(feature = "office")]
+                let offices: Vec<std::path::PathBuf> = other.iter()
+                    .filter(|f| !files::is_pdf_file(f))
+                    .filter(|f| crate::office::Kind::for_path(f).is_some())
+                    .cloned()
+                    .collect();
+                #[cfg(not(feature = "office"))]
+                let offices: Vec<std::path::PathBuf> = Vec::new();
+                let opened = pdfs.len() + offices.len();
+                for f in pdfs {
+                    s.open_path(f);
+                }
+                for f in offices {
+                    s.open_path(f);
+                }
+                if opened == 0 && images.is_empty()
                     && let Some(first) = other.into_iter().next()
-                {
-                    // Only non-PDF file(s) dropped: open the first so the viewer displays a clear
-                    // "This file isn't a PDF." (or folder/empty) error instead of failing silently.
+                {                    // Only files no editor can open were dropped: open the first so the
+                    // viewer displays a clear "This file isn't a PDF." instead of failing
+                    // silently.
                     s.open_path(first);
                 }
             })
@@ -223,7 +238,11 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         if let Some(view) = office {
             view
         } else if s.tabs.is_empty() || s.start_active() {
+            // The body swaps between Home, PDF and the WebView2 child HWND; any
+            // layout transition here leaves the child window behind the Rune
+            // layout and produces the black flashes seen on tab switches.
             rune::el().key("start-full").w_full().grow(1.0).min_h(0.0)
+                .instant_changes().transition(rune::Transition::none())
                 .child(crate::start::view(s, k, None))
         } else {
             rail::body(s, k, cx.window_size(), cx.layout_with("body", |r| r[1]).unwrap_or(chrome::TITLEBAR_H), viewer::viewer(s, k, dark)).transition(rune::Transition::none())
@@ -501,7 +520,8 @@ pub fn run() {
     // its first frame, and opens it where a new window would if no display shows that spot.
     let app = match boot::placement() {
         Some(p) => app.window_placement(p),
-        None => app,
+        // Centred on the work area, not at the OS's arbitrary default spot.
+        None => app.centered(),
     };
     // Pages on the GPU (where the feature is built in and READER_GPU allows it) and 3D viewports
     // draw in Rune's frame through the compositor, on every build: the browser has no page engine
@@ -569,7 +589,10 @@ pub fn run() {
         boot::open_args(app, launch);
         reopen();
     });
-    let _ = WINDOW_HANDLE.set(app.handle());
+    let handle = app.handle();
+    let _ = WINDOW_HANDLE.set(handle.clone());
+    #[cfg(windows)]
+    let _tray = crate::tray::install(Some(handle));
     app.run();
     // A run that returns (headless, and Linux windows) exits next: no GPU build may outlive it.
     gpu::settle();

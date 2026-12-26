@@ -714,7 +714,7 @@ ocr-models-stopped = загрузка прервалась (curl { $code })
 ocr-models-no-curl = curl не установлен
 ocr-models-damaged = файл повреждён при загрузке
 link-not-opened = { $address } (не открывается)
-open-dialog-title = Открыть PDF
+open-dialog-title = Открыть файл
 key-ctrl = Ctrl
 key-alt = Alt
 print-orientation = Выберите ориентацию печати
@@ -880,7 +880,7 @@ sys-resize-window = Изменить размер окна
 sys-power-off = Выключить
 sys-terminal = Терминал
 sys-workspaces = Рабочие области
-about-tagline = Быстрая, бесплатная, нативная программа для чтения PDF.
+about-tagline = Быстрый, бесплатный локальный офисный пакет для Word, Excel и PDF.
 about-version = Версия { $version }
 about-copy-version = Копировать версию
 about-copied = Скопировано
@@ -1579,8 +1579,8 @@ agents-try-again = Попробовать ещё раз
 agents-stop-menu = Остановить агента
 agents-resume-menu = Продолжить работу агента
 setup-title = Установка { $name }
-setup-tagline = Быстрая программа для чтения PDF
-desktop-generic-name = Просмотр PDF
+setup-tagline = Документы · Таблицы · PDF
+desktop-generic-name = Офисный пакет
 setup-install = Установить
 setup-uninstall = Удалить
 setup-try-again = Попробовать ещё раз
@@ -3543,3 +3543,52 @@ scan-edit-size = Size (pt, blank = match original)
 
 office-new-doc = Новый документ Word
 office-new-sheet = Новая книга Excel
+office-new-pdf = Новый документ PDF
+
+# The Home hub (start.rs): the first screen, in every language.
+
+# The Home hub (start.rs): the first screen, in every language.
+hub-seal = 極
+hub-tagline = Текст · Таблицы · PDF
+hub-home = Главная
+hub-docs = Документы Word
+hub-sheets = Таблицы
+hub-pdfs = Документы PDF
+hub-open-local = Открыть локальный файл
+hub-new-document = Новый документ
+hub-new = Создать
+hub-open = Открыть
+hub-search = Поиск по недавним файлам…
+hub-new-word = Новый документ Word
+hub-new-sheet = Новая таблица
+hub-new-pdf = Новый документ PDF
+hub-new-word-about = docx · полная вёрстка
+hub-new-sheet-about = xlsx · формулы и диаграммы
+hub-new-pdf-about = Комментарии · Правка · OCR
+hub-recent = Недавние файлы
+hub-results = Результаты поиска
+hub-open-link = Открыть локальный файл ›
+hub-no-recent = Недавних файлов нет
+hub-no-recent-about = Выберите «Создать» или «Открыть», или перетащите файл в окно
+hub-no-match = Подходящих файлов нет
+hub-no-match-about = Попробуйте другое слово или выберите файл через «Открыть»
+hub-note = Локально и офлайн · файлы остаются на этом компьютере
+hub-actions = Быстрые действия
+hub-action-open = Открыть локальный файл
+hub-action-merge = Объединить PDF
+hub-action-new-pdf = Новый документ PDF
+hub-shortcuts = Горячие клавиши
+hub-shortcut-new = новый документ
+hub-shortcut-open = открыть файл
+hub-shortcut-tabs = сменить вкладку
+hub-shortcut-save = сохранить
+hub-today = Сегодня
+hub-yesterday = Вчера
+hub-days-ago = { $days } дн. назад
+hub-months-ago = { $months } мес. назад
+hub-foot = локальный офлайн-офис
+
+# System tray (src/tray.rs)
+tray-show = Показать окно
+tray-quit = Выход
+window-always-on-top = Поверх всех окон

@@ -4165,7 +4165,7 @@ dependencies = [
 
 [[package]]
 name = "reader-cli"
-version = "1.5.0-beta.22"
+version = "1.5.0-beta.26"
 dependencies = [
  "clap",
  "flate2",
@@ -4228,7 +4228,7 @@ dependencies = [
 
 [[package]]
 name = "reader-desktop"
-version = "1.5.0-beta.22"
+version = "1.5.0-beta.26"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -4276,6 +4276,7 @@ dependencies = [
  "wayland-client",
  "wayland-protocols",
  "web-sys",
+ "webview2-com",
  "windows",
  "windows-core",
  "windows-future",

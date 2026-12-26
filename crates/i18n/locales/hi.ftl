@@ -662,7 +662,7 @@ ocr-models-stopped = डाउनलोड रुक गया (curl { $code })
 ocr-models-no-curl = curl इंस्टॉल नहीं है
 ocr-models-damaged = एक फ़ाइल क्षतिग्रस्त आई
 link-not-opened = { $address } (नहीं खोला गया)
-open-dialog-title = PDF खोलें
+open-dialog-title = फ़ाइल खोलें
 key-ctrl = Ctrl
 key-alt = Alt
 print-orientation = प्रिंट की दिशा चुनें
@@ -827,7 +827,7 @@ sys-resize-window = विंडो का आकार बदलें
 sys-power-off = पावर ऑफ़ करें
 sys-terminal = Terminal
 sys-workspaces = वर्कस्पेस
-about-tagline = एक तेज़, मुफ़्त, नेटिव PDF रीडर।
+about-tagline = तेज़, मुफ़्त स्थानीय Word, Excel और PDF ऑफ़िस सूट।
 about-version = संस्करण { $version }
 about-copy-version = संस्करण कॉपी करें
 about-copied = कॉपी किया गया
@@ -1490,8 +1490,8 @@ agents-try-again = फिर से कोशिश करें
 agents-stop-menu = एजेंट को रोकें
 agents-resume-menu = एजेंट को फिर से शुरू करें
 setup-title = { $name } सेटअप
-setup-tagline = एक तेज़ PDF रीडर
-desktop-generic-name = PDF रीडर
+setup-tagline = दस्तावेज़ · स्प्रेडशीट · PDF
+desktop-generic-name = ऑफ़िस सूट
 setup-install = इंस्टॉल करें
 setup-uninstall = अनइंस्टॉल करें
 setup-try-again = फिर से कोशिश करें
@@ -3345,3 +3345,52 @@ scan-edit-size = Size (pt, blank = match original)
 
 office-new-doc = नया Word दस्तावेज़
 office-new-sheet = नई Excel वर्कबुक
+office-new-pdf = नया PDF दस्तावेज़
+
+# The Home hub (start.rs): the first screen, in every language.
+
+# The Home hub (start.rs): the first screen, in every language.
+hub-seal = 極
+hub-tagline = टेक्स्ट · स्प्रेडशीट · PDF
+hub-home = मुखपृष्ठ
+hub-docs = Word दस्तावेज़
+hub-sheets = स्प्रेडशीट
+hub-pdfs = PDF दस्तावेज़
+hub-open-local = स्थानीय फ़ाइल खोलें
+hub-new-document = नया दस्तावेज़
+hub-new = नया
+hub-open = खोलें
+hub-search = हाल के दस्तावेज़ों में खोजें…
+hub-new-word = नया Word दस्तावेज़
+hub-new-sheet = नई स्प्रेडशीट
+hub-new-pdf = नया PDF दस्तावेज़
+hub-new-word-about = docx · पूर्ण लेआउट
+hub-new-sheet-about = xlsx · सूत्र और चार्ट
+hub-new-pdf-about = टिप्पणी · संपादन · OCR
+hub-recent = हाल के दस्तावेज़
+hub-results = खोज परिणाम
+hub-open-link = स्थानीय फ़ाइल खोलें ›
+hub-no-recent = कोई हालिया दस्तावेज़ नहीं
+hub-no-recent-about = शुरू करने के लिए «नया» या «खोलें» चुनें, या कोई फ़ाइल विंडो में खींचें
+hub-no-match = कोई मेल खाती फ़ाइल नहीं
+hub-no-match-about = कोई दूसरा शब्द आज़माएँ, या फ़ाइल चुनने के लिए «खोलें» का उपयोग करें
+hub-note = स्थानीय और ऑफ़लाइन · फ़ाइलें इसी कंप्यूटर पर रहती हैं
+hub-actions = त्वरित क्रियाएँ
+hub-action-open = स्थानीय फ़ाइल खोलें
+hub-action-merge = PDF मर्ज करें
+hub-action-new-pdf = नया PDF दस्तावेज़
+hub-shortcuts = शॉर्टकट
+hub-shortcut-new = नया दस्तावेज़
+hub-shortcut-open = फ़ाइल खोलें
+hub-shortcut-tabs = टैब बदलें
+hub-shortcut-save = सहेजें
+hub-today = आज
+hub-yesterday = कल
+hub-days-ago = { $days } दिन पहले
+hub-months-ago = { $months } महीने पहले
+hub-foot = स्थानीय ऑफ़लाइन ऑफिस सूट
+
+# System tray (src/tray.rs)
+tray-show = विंडो दिखाएँ
+tray-quit = बाहर निकलें
+window-always-on-top = विंडो शीर्ष पर रखें

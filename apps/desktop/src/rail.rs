@@ -13,7 +13,9 @@ const COMPACT: f32 = 48.0;
 /// How far the divider stops short of the body's top and bottom: a little inside the frame's own
 /// inset (`chrome::INSET`), so it reads as part of the sidebar's column, not a window-high rule.
 const LINE_INSET: f32 = 12.0;
+#[cfg(not(feature = "office"))]
 static TOP: Icon = Icon { name: "tabs-top", view: 16.0, body: r#"<rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor"/><path d="M2 6h12M6 2v4" stroke="currentColor"/>"# };
+#[cfg(not(feature = "office"))]
 static SIDE: Icon = Icon { name: "tabs-side", view: 16.0, body: r#"<rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor"/><path d="M6 2v12M2 6h4M2 10h4" stroke="currentColor"/>"# };
 static PIN: Icon = Icon { name: "pin-tabs", view: 16.0, body: r#"<path d="M5 2h6l-1 5 3 3H3l3-3zM8 10v4" stroke="currentColor" stroke-linejoin="round" fill="none"/>"# };
 
@@ -50,30 +52,111 @@ pub fn orientation_label(s: &App) -> &'static str {
     if s.tab_layout.vertical { t::switch_horizontal_tabs() } else { t::switch_vertical_tabs() }
 }
 
-pub fn leading(s: &App, k: &Kit, menu: El) -> El {
-    let toggle = IconButton::new(if s.tab_layout.vertical { &TOP } else { &SIDE })
-        .variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Large)
-        .help(orientation_label(s)).shortcut(crate::keymap::label("toggle-vertical-tabs"))
-        .on_press(groups::toggle_vertical)
-        .build(k).key("tabs-orientation").preserve_focus_on_press(true);
-    let mut buttons = row().center_y().gap(2.0).child(menu).child(toggle);
-    if s.tab_layout.vertical {
-        let pin = IconButton::new(&PIN).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Large)
-            .help(if s.tab_layout.pinned { t::collapse_tab_rail() } else { t::expand_tab_rail() })
-            .on_press(|s: &mut App, _: &mut Tx| groups::toggle_pin(s))
-            .build(k).key("tabs-pin").preserve_focus_on_press(true);
-        buttons = buttons.child(if s.tab_layout.pinned { pin.fill(k.c.pressed) } else { pin });
+/// The three titlebar buttons to the left of the tabs. In the Office build the vertical
+/// tab rail is intentionally disabled (it cannot host WebView2 child windows), so the
+/// orientation/pin buttons used to be visible but did nothing. They now perform real
+/// actions: open a file and keep the window on top.
+#[cfg(feature = "office")]
+static OPEN_FILE: Icon = Icon { name: "titlebar-open", view: 16.0, body: r#"<path d="M2 4.5A1.5 1.5 0 0 1 3.5 3H6l1.5 1.5H12.5A1.5 1.5 0 0 1 14 6v6.5A1.5 1.5 0 0 1 12.5 14h-9A1.5 1.5 0 0 1 2 12.5z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>"# };
+
+#[cfg(feature = "office")]
+fn toggle_topmost(s: &mut App) {
+    #[cfg(windows)]
+    {
+        use windows::Win32::Foundation::{HWND, LPARAM};
+        use windows::core::BOOL;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            EnumWindows, GetClassNameW, HWND_NOTOPMOST, HWND_TOPMOST, IsWindowVisible,
+            SetWindowPos, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        };
+        unsafe extern "system" fn find(hwnd: HWND, data: LPARAM) -> BOOL {
+            let mut name = [0u16; 64];
+            let n = unsafe { GetClassNameW(hwnd, &mut name) } as usize;
+            if unsafe { IsWindowVisible(hwnd).into() } && String::from_utf16_lossy(&name[..n]) == "RuneWindow" {
+                unsafe { *(data.0 as *mut HWND) = hwnd; }
+                return BOOL(0);
+            }
+            BOOL(1)
+        }
+        let next = !s.always_on_top;
+        let mut hwnd = HWND::default();
+        unsafe { let _ = EnumWindows(Some(find), LPARAM(&mut hwnd as *mut _ as isize)); }
+        if !hwnd.0.is_null() {
+            let pos = if next { HWND_TOPMOST } else { HWND_NOTOPMOST };
+            unsafe { let _ = SetWindowPos(hwnd, Some(pos), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
+            s.always_on_top = next;
+        }
     }
-    buttons
 }
 
-pub fn context(s: &mut App, p: PointerPress, _: &mut Tx) {
-    let rows = Rows::new().item(Item::new("orientation", orientation_label(s)).shortcut_of("toggle-vertical-tabs")).done();
-    crate::own_menu::open(s, t::tabs(), rows, p, |s, _, tx| groups::toggle_vertical(s, tx));
+pub fn leading(s: &App, k: &Kit, menu: El) -> El {
+    #[cfg(feature = "office")]
+    {
+        let open = IconButton::new(&OPEN_FILE)
+            .variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Large)
+            .help(t::open_dialog_title())
+            .on_press(|_: &mut App, tx: &mut Tx| crate::commands::open_dialog(tx))
+            .build(k).key("titlebar-open").preserve_focus_on_press(true);
+        let pin = IconButton::new(&PIN)
+            .variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Large)
+            .help(t::window_always_on_top())
+            .on_press(|s: &mut App, _: &mut Tx| toggle_topmost(s))
+            .build(k).key("titlebar-topmost").preserve_focus_on_press(true);
+        let pin = if s.always_on_top { pin.fill(k.c.pressed) } else { pin };
+        return row().center_y().gap(2.0).child(menu).child(open).child(pin);
+    }
+    #[cfg(not(feature = "office"))]
+    {
+        let toggle = IconButton::new(if s.tab_layout.vertical { &TOP } else { &SIDE })
+            .variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Large)
+            .help(orientation_label(s)).shortcut(crate::keymap::label("toggle-vertical-tabs"))
+            .on_press(groups::toggle_vertical)
+            .build(k).key("tabs-orientation").preserve_focus_on_press(true);
+        let mut buttons = row().center_y().gap(2.0).child(menu).child(toggle);
+        if s.tab_layout.vertical {
+            let pin = IconButton::new(&PIN).variant(IconButtonVariant::GhostMuted).control_size(ControlSize::Large)
+                .help(if s.tab_layout.pinned { t::collapse_tab_rail() } else { t::expand_tab_rail() })
+                .on_press(|s: &mut App, _: &mut Tx| groups::toggle_pin(s))
+                .build(k).key("tabs-pin").preserve_focus_on_press(true);
+            buttons = buttons.child(if s.tab_layout.pinned { pin.fill(k.c.pressed) } else { pin });
+        }
+        buttons
+    }
+}
+
+pub fn context(s: &mut App, p: PointerPress, _tx: &mut Tx) {
+    // In the Office build the vertical tab rail is disabled, so offering to
+    // switch its orientation was a menu item that did nothing. Offer real
+    // actions on the tab strip instead.
+    #[cfg(feature = "office")]
+    {
+        let rows = Rows::new()
+            .item(Item::new("new-doc", t::hub_new_word()).shortcut_of("office-new-doc"))
+            .item(Item::new("new-sheet", t::hub_new_sheet()).shortcut_of("office-new-sheet"))
+            .group()
+            .item(Item::new("open", t::open_dialog_title()))
+            .done();
+        crate::own_menu::open(s, t::tabs(), rows, p, |s, id, tx| match id {
+            "new-doc" | "new-sheet" => {
+                let cmd = if id == "new-doc" { "office-new-doc" } else { "office-new-sheet" };
+                if let Some(c) = crate::commands::by_id(cmd) { c.run(s, tx); }
+            }
+            _ => crate::commands::open_dialog(tx),
+        });
+    }
+    #[cfg(not(feature = "office"))]
+    {
+        let rows = Rows::new().item(Item::new("orientation", orientation_label(s)).shortcut_of("toggle-vertical-tabs")).done();
+        crate::own_menu::open(s, t::tabs(), rows, p, |s, _, tx| groups::toggle_vertical(s, tx));
+    }
 }
 
 pub fn open_in(_: &mut App, group: u64, tx: &mut Tx) {
-    let options = FileDialogOptions { title: t::open_dialog_title().into(), ..Default::default() }.filter("PDF", &["pdf"]);
+    let options = FileDialogOptions { title: t::open_dialog_title().into(), ..Default::default() }
+        .filter("所有支持的文件", &["pdf", "docx", "doc", "docm", "dot", "dotx", "dotm", "rtf", "odt", "fodt", "txt", "xlsx", "xls", "xlsm", "xlt", "xltx", "xltm", "ods", "fods", "csv"])
+        .filter("PDF", &["pdf"])
+        .filter("Word", &["docx", "doc", "docm", "rtf", "odt", "txt"])
+        .filter("Excel", &["xlsx", "xls", "xlsm", "csv", "ods"]);
     crate::files::ask_open(tx, options, move |s: &mut App, paths, _| {
         if paths.is_empty() { return; }
         for path in paths {

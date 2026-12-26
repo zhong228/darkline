@@ -620,7 +620,7 @@ ocr-models-stopped = 下載已停止（curl { $code }）
 ocr-models-no-curl = 未安裝 curl
 ocr-models-damaged = 收到的檔案已損毀
 link-not-opened = { $address }（未打開）
-open-dialog-title = 打開 PDF
+open-dialog-title = 開啟檔案
 key-ctrl = Ctrl
 key-alt = Alt
 print-orientation = 選擇列印方向
@@ -781,7 +781,7 @@ sys-resize-window = 調整視窗大小
 sys-power-off = 關機
 sys-terminal = 終端機
 sys-workspaces = 工作區
-about-tagline = 快速、免費的原生 PDF 閱讀器。
+about-tagline = 快速、免費的本地 Word、Excel 與 PDF 辦公套件。
 about-version = 版本 { $version }
 about-copy-version = 拷貝版本
 about-copied = 已拷貝
@@ -1422,8 +1422,8 @@ agents-try-again = 再試一次
 agents-stop-menu = 停止代理程式
 agents-resume-menu = 繼續代理程式
 setup-title = { $name } 安裝程式
-setup-tagline = 快速的 PDF 閱讀器
-desktop-generic-name = PDF 閱讀器
+setup-tagline = 文字 · 表格 · PDF 一體辦公
+desktop-generic-name = 辦公套件
 setup-install = 安裝
 setup-uninstall = 解除安裝
 setup-try-again = 再試一次
@@ -3142,3 +3142,52 @@ scan-edit-size = 字級（點，留空=與原字一致）
 
 office-new-doc = 新建 Word 文件
 office-new-sheet = 新建 Excel 活頁簿
+office-new-pdf = 新建 PDF 文件
+
+# The Home hub (start.rs): the first screen, in every language.
+
+# The Home hub (start.rs): the first screen, in every language.
+hub-seal = 極
+hub-tagline = 文字 · 表格 · PDF
+hub-home = 首頁
+hub-docs = 文字文件
+hub-sheets = 表格活頁簿
+hub-pdfs = PDF 文件
+hub-open-local = 開啟本機檔案
+hub-new-document = 新增文件
+hub-new = 新增
+hub-open = 開啟
+hub-search = 搜尋最近文件…
+hub-new-word = 新增文字文件
+hub-new-sheet = 新增表格活頁簿
+hub-new-pdf = 新增 PDF 文件
+hub-new-word-about = docx · 完整排版
+hub-new-sheet-about = xlsx · 公式與圖表
+hub-new-pdf-about = 註解 · 編輯 · OCR
+hub-recent = 最近文件
+hub-results = 搜尋結果
+hub-open-link = 開啟本機檔案 ›
+hub-no-recent = 尚無最近文件
+hub-no-recent-about = 點選「新增」或「開啟」開始，也可以把檔案直接拖進視窗
+hub-no-match = 沒有符合的檔案
+hub-no-match-about = 換個詞試試，或用「開啟」從磁碟選擇檔案
+hub-note = 本機離線儲存 · 檔案僅儲存在本機
+hub-actions = 快捷操作
+hub-action-open = 開啟本機檔案
+hub-action-merge = 合併 PDF
+hub-action-new-pdf = 新增 PDF 文件
+hub-shortcuts = 快速鍵
+hub-shortcut-new = 新增文件
+hub-shortcut-open = 開啟檔案
+hub-shortcut-tabs = 切換標籤
+hub-shortcut-save = 儲存
+hub-today = 今天
+hub-yesterday = 昨天
+hub-days-ago = { $days } 天前
+hub-months-ago = { $months } 個月前
+hub-foot = 本機離線辦公套件
+
+# System tray (src/tray.rs)
+tray-show = 顯示主視窗
+tray-quit = 結束
+window-always-on-top = 視窗置頂

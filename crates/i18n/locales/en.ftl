@@ -1233,7 +1233,7 @@ ocr-save-searchable = Save searchable PDF…
 # A link's address in a pill, when it won't be opened.
 link-not-opened = { $address } (not opened)
 # The open dialog's title.
-open-dialog-title = Open PDF
+open-dialog-title = Open file
 # Key names in shortcuts off macOS (Ctrl+O): as the keyboard's keys are labelled (German: Strg).
 key-ctrl = Ctrl
 key-alt = Alt
@@ -1514,7 +1514,7 @@ sys-workspaces = Workspaces
 ## About (the app menu's first item on macOS, the ≡ menu's File elsewhere).
 
 # Under the app's name: what it is.
-about-tagline = A fast, free, native PDF reader.
+about-tagline = A fast, free, local Word, Excel and PDF office suite.
 # The first part of the version line; the commit and its date follow it.
 about-version = Version { $version }
 about-copy-version = Copy version
@@ -2823,9 +2823,9 @@ mobile-details = Details
 # The setup window's title.
 setup-title = { $name } setup
 # Under the app's name: what it is, in a few words.
-setup-tagline = A fast PDF reader
+setup-tagline = Documents · Spreadsheets · PDF
 # Linux: the desktop entry's GenericName, what kind of app it is in launchers (its Comment is setup-tagline).
-desktop-generic-name = PDF Reader
+desktop-generic-name = Office Suite
 setup-install = Install
 setup-location = Install location
 setup-browse = Browse
@@ -5086,3 +5086,52 @@ scan-edit-size = Size (pt, blank = match original)
 
 office-new-doc = New Word Document
 office-new-sheet = New Excel Workbook
+office-new-pdf = New PDF Document
+
+# The Home hub (start.rs): the first screen, in every language.
+
+# The Home hub (start.rs): the first screen, in every language.
+hub-seal = 极
+hub-tagline = Text · Sheets · PDF
+hub-home = Home
+hub-docs = Word Documents
+hub-sheets = Spreadsheets
+hub-pdfs = PDF Documents
+hub-open-local = Open a Local File
+hub-new-document = New Document
+hub-new = New
+hub-open = Open
+hub-search = Search recent documents…
+hub-new-word = New Word Document
+hub-new-sheet = New Spreadsheet
+hub-new-pdf = New PDF Document
+hub-new-word-about = docx · full layout
+hub-new-sheet-about = xlsx · formulas and charts
+hub-new-pdf-about = annotate · edit · OCR
+hub-recent = Recent Documents
+hub-results = Search Results
+hub-open-link = Open a local file ›
+hub-no-recent = No recent documents
+hub-no-recent-about = Choose New or Open to begin, or drop a file into the window
+hub-no-match = No matching files
+hub-no-match-about = Try another word, or use Open to choose a file
+hub-note = Local and offline · files stay on this computer
+hub-actions = Quick Actions
+hub-action-open = Open a local file
+hub-action-merge = Merge PDFs
+hub-action-new-pdf = New PDF document
+hub-shortcuts = Shortcuts
+hub-shortcut-new = new document
+hub-shortcut-open = open a file
+hub-shortcut-tabs = switch tabs
+hub-shortcut-save = save
+hub-today = Today
+hub-yesterday = Yesterday
+hub-days-ago = { $days } days ago
+hub-months-ago = { $months } months ago
+hub-foot = a local offline office suite
+
+# System tray (src/tray.rs)
+tray-show = Show window
+tray-quit = Quit
+window-always-on-top = Keep window on top

@@ -76,11 +76,21 @@ fn handle(mut stream: TcpStream, root: &Path) {
     }
     let full = match fs::canonicalize(root.join(&rel)) {
         Ok(p) if p.starts_with(root) || p == root => p,
-        _ => { let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"); return; }
+        _ => {
+            crate::office::diag(&format!("404 {rel}"));
+            let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
+            return;
+        }
     };
-    let data = if full.is_dir() { fs::read(full.join("index.html")) } else { fs::read(&full) };
+    let data = if full.is_dir() {
+        fs::read(full.join("index.html")).ok()
+    } else if cacheable(&full) {
+        cached(&full)
+    } else {
+        fs::read(&full).ok()
+    };
     match data {
-        Ok(bytes) => {
+        Some(bytes) => {
             let head = format!(
                 "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: public, max-age=3600\r\nConnection: close\r\n\r\n",
                 mime(&full), bytes.len()
@@ -88,8 +98,47 @@ fn handle(mut stream: TcpStream, root: &Path) {
             let _ = stream.write_all(head.as_bytes());
             let _ = stream.write_all(&bytes);
         }
-        Err(_) => { let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"); }
+        None => {
+            crate::office::diag(&format!("404 read {rel}"));
+            let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
+        }
     }
+}
+
+/// The text assets a tab asks for most, kept in memory.
+///
+/// The editor asks for its scripts, its stylesheets and its fonts on every
+/// open, and each of those was read from the disk again for every request:
+/// opening a second tab read the same tens of megabytes a second time. The
+/// text files are held here; the fonts and the wasm stay on the disk, where
+/// the browser's own cache picks them up.
+const MEM_CACHE_BUDGET: usize = 24 * 1024 * 1024;
+
+/// Whether a file is one of the text assets worth holding in memory.
+fn cacheable(path: &Path) -> bool {
+    matches!(
+        path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase().as_str(),
+        "html" | "htm" | "js" | "mjs" | "css" | "json" | "svg" | "map"
+    )
+}
+
+fn cached(path: &Path) -> Option<Vec<u8>> {
+    static CACHE: std::sync::OnceLock<std::sync::Mutex<(std::collections::HashMap<PathBuf, Vec<u8>>, usize)>> =
+        std::sync::OnceLock::new();
+    let cache = CACHE.get_or_init(|| std::sync::Mutex::new((std::collections::HashMap::new(), 0)));
+    let key = path.to_path_buf();
+    if let Ok(map) = cache.lock() {
+        if let Some(bytes) = map.0.get(&key) { return Some(bytes.clone()); }
+    }
+    let bytes = fs::read(path).ok()?;
+    if let Ok(mut map) = cache.lock() {
+        // Within the budget, and not already there under another name.
+        if map.1 + bytes.len() <= MEM_CACHE_BUDGET && !map.0.contains_key(&key) {
+            map.1 += bytes.len();
+            map.0.insert(key, bytes.clone());
+        }
+    }
+    Some(bytes)
 }
 
 pub fn serve(root: PathBuf) -> Option<Server> {

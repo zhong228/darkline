@@ -620,7 +620,7 @@ ocr-models-stopped = ダウンロードが停止しました（curl { $code }）
 ocr-models-no-curl = curl がインストールされていません
 ocr-models-damaged = ファイルが破損した状態で届きました
 link-not-opened = リンク先：{ $address }（開きません）
-open-dialog-title = PDFを開く
+open-dialog-title = ファイルを開く
 key-ctrl = Ctrl
 key-alt = Alt
 print-orientation = 印刷の向きを選択
@@ -781,7 +781,7 @@ sys-resize-window = ウインドウのサイズ変更
 sys-power-off = 電源オフ
 sys-terminal = ターミナル
 sys-workspaces = ワークスペース
-about-tagline = 高速で無料のネイティブPDFリーダー。
+about-tagline = 高速で無料のローカル Word・Excel・PDF オフィススイート。
 about-version = バージョン{ $version }
 about-copy-version = バージョンをコピー
 about-copied = コピーしました
@@ -1422,8 +1422,8 @@ agents-try-again = 再試行
 agents-stop-menu = エージェントを停止
 agents-resume-menu = エージェントを再開
 setup-title = { $name }セットアップ
-setup-tagline = 高速PDFリーダー
-desktop-generic-name = PDFリーダー
+setup-tagline = 文書 · 表計算 · PDF
+desktop-generic-name = オフィススイート
 setup-install = インストール
 setup-uninstall = アンインストール
 setup-try-again = 再試行
@@ -3152,3 +3152,52 @@ scan-edit-size = Size (pt, blank = match original)
 
 office-new-doc = 新しい Word 文書
 office-new-sheet = 新しい Excel ブック
+office-new-pdf = 新しい PDF 文書
+
+# The Home hub (start.rs): the first screen, in every language.
+
+# The Home hub (start.rs): the first screen, in every language.
+hub-seal = 極
+hub-tagline = 文書 · 表計算 · PDF
+hub-home = ホーム
+hub-docs = Word 文書
+hub-sheets = スプレッドシート
+hub-pdfs = PDF 文書
+hub-open-local = ローカルファイルを開く
+hub-new-document = 新規作成
+hub-new = 新規
+hub-open = 開く
+hub-search = 最近のファイルを検索…
+hub-new-word = Word 文書を新規作成
+hub-new-sheet = スプレッドシートを新規作成
+hub-new-pdf = PDF 文書を新規作成
+hub-new-word-about = docx · 完全なレイアウト
+hub-new-sheet-about = xlsx · 数式とグラフ
+hub-new-pdf-about = 注釈 · 編集 · OCR
+hub-recent = 最近のファイル
+hub-results = 検索結果
+hub-open-link = ローカルファイルを開く ›
+hub-no-recent = 最近のファイルはありません
+hub-no-recent-about = 「新規」または「開く」を選ぶか、ファイルをウィンドウにドラッグしてください
+hub-no-match = 一致するファイルがありません
+hub-no-match-about = 別の語を試すか、「開く」でディスクから選んでください
+hub-note = ローカル・オフライン · ファイルはこの端末にのみ保存されます
+hub-actions = クイック操作
+hub-action-open = ローカルファイルを開く
+hub-action-merge = PDF を結合
+hub-action-new-pdf = PDF 文書を新規作成
+hub-shortcuts = ショートカット
+hub-shortcut-new = 新規作成
+hub-shortcut-open = ファイルを開く
+hub-shortcut-tabs = タブ切替
+hub-shortcut-save = 保存
+hub-today = 今日
+hub-yesterday = 昨日
+hub-days-ago = { $days } 日前
+hub-months-ago = { $months } か月前
+hub-foot = ローカルオフラインオフィススイート
+
+# System tray (src/tray.rs)
+tray-show = ウィンドウを表示
+tray-quit = 終了
+window-always-on-top = ウィンドウを常に最前面に

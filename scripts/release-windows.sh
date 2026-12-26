@@ -21,6 +21,14 @@ esac
 . scripts/brand.sh
 mkdir -p "${1:-dist}"
 out=$(cd "${1:-dist}" && pwd)
+# Keep every build temporary off C:. Git Bash's mktemp -d uses TMPDIR, while
+# Windows tools (Python, cargo, WebView2) use TEMP/TMP; point all three at the
+# data drive beside the build outputs so a failed cleanup cannot fill C:.
+build_tmp="$(cd "$out/.." && pwd)/build-tmp"
+mkdir -p "$build_tmp"
+export TMPDIR="$build_tmp"
+export TEMP="$(cygpath -w "$build_tmp")"
+export TMP="$TEMP"
 PROFILE=${PROFILE:-dist}
 v=$VERSION
 arch=${READER_WINDOWS_ARCH:-x86_64}
@@ -32,7 +40,7 @@ esac
 triple="$arch-pc-windows-msvc"
 setup="$out/$NAME-安装版-$v-windows-$label.exe"
 portable="$out/$NAME-便携版-$v-windows-$label.exe"
-rm -f "$setup" "$portable" "$out/install.sh" "$out/install.ps1" "$out/SHA256SUMS"
+rm -f "$setup" "$portable" "$out/install.sh" "$out/install.ps1" "$out/SHA256SUMS" 2>/dev/null || true
 
 rustup target add "$triple" >&2
 # The app carries DXC (src/portable.rs), which DX12 compiles its shaders with (FXC otherwise,
@@ -50,7 +58,20 @@ READER_DXC=$(cygpath -w "$dxc") READER_SETUP_PAYLOAD= cargo build --locked --pro
 bin="$TARGET/$triple/$PROFILE"
 stage=$(mktemp -d)
 payload=$(mktemp -d)
-trap 'rm -rf "$stage" "$payload"' EXIT
+office=""
+wv2=""
+# The temporary trees are cleaned up when the script ends. A cleanup that is
+# refused (a locked file, a sandbox that will not delete) must not fail the
+# build that has already produced its files.
+cleanup() {
+  rm -rf "$stage" "$payload" ${office:+"$office"} ${wv2:+"$wv2"} 2>/dev/null || true
+  for d in "$stage" "$payload" ${office:+"$office"} ${wv2:+"$wv2"}; do
+    if [ -n "${d:-}" ] && [ -d "$d" ]; then echo "WARNING: temporary directory left behind: $d" >&2; fi
+  done
+  # The trap must not turn a successful build into a failed one.
+  return 0
+}
+trap cleanup EXIT
 mkdir -p "$payload/bin"
 cp "$bin/reader-setup.exe" "$payload/uninstall.exe"
 cp "$bin/reader-desktop.exe" "$stage/$APP.exe"
@@ -66,8 +87,34 @@ fi
 # Optional offline Office editors + fixed WebView2 runtime, appended as a self-extracting
 # zstd/ZIP tail to the app executable itself. Both the portable and the installed app carry
 # it, so neither download needs an extra resource pack beside it.
+# Local builds use the persistent offline-bundle directory beside the build
+# outputs; CI or another machine can still point at custom bundle locations.
+if [ -z "${JIANJI_OFFICE_BUNDLE:-}" ] && [ -z "${JIANJI_WEBVIEW2_BUNDLE:-}" ]; then
+  local_bundle="$(cd "$out/.." && pwd)/offline-bundle"
+  if [ -d "$local_bundle/onlyoffice" ] && [ -d "$local_bundle/webview2" ]; then
+    JIANJI_OFFICE_BUNDLE="$local_bundle/onlyoffice"
+    JIANJI_WEBVIEW2_BUNDLE="$local_bundle/webview2"
+  fi
+fi
 if [ -n "${JIANJI_OFFICE_BUNDLE:-}" ] && [ -n "${JIANJI_WEBVIEW2_BUNDLE:-}" ]; then
-  python scripts/office-bundle.py "$stage/$APP.exe" "$JIANJI_OFFICE_BUNDLE" "$JIANJI_WEBVIEW2_BUNDLE"
+  # The ONLYOFFICE bundle is the whole server-side suite: three editors this app
+  # never opens, their SDKs, the bundle's documentation and the engines Internet
+  # Explorer loads instead of the wasm ones. scripts/trim-onlyoffice.py drops
+  # exactly those and keeps everything the two editors use, the SDK
+  # implementations included (see the script for the file-by-file reasons).
+  # Replace the editors' visible ONLYOFFICE branding with 简极Office before
+  # trimming, so both the installed and portable builds are unbranded.
+  python scripts/brand-onlyoffice.py "$JIANJI_OFFICE_BUNDLE" >&2
+  office=$(mktemp -d)
+  python scripts/trim-onlyoffice.py "$JIANJI_OFFICE_BUNDLE" "$office" >&2
+  # The runtime is a full Edge browser: 168 UI languages, DRM, Copilot, telemetry. A document
+  # editor uses none of it, and shipping it costs ~170 MiB of the installer for nothing.
+  # scripts/trim-webview2.py drops only what cannot affect the editor and keeps everything
+  # the rendering chain needs (see the script for the file-by-file reasons).
+  wv2=$(mktemp -d)
+  python scripts/trim-webview2.py "$JIANJI_WEBVIEW2_BUNDLE" "$wv2" >&2
+  python scripts/office-bundle.py "$stage/$APP.exe" "$office" "$wv2"
+  rm -rf "$office" "$wv2" 2>/dev/null || true
 fi
 # The portable app is the app itself: a portable marker beside it makes it one.
 cp "$stage/$APP.exe" "$portable"
@@ -90,3 +137,12 @@ bash .github/release/render-install.sh "$out/install.sh"
 bash .github/release/render-install.sh "$out/install.ps1"
 sha256_sums "$out"
 ls -l "$out" >&2
+# Each build supersedes all earlier ones on disk: drop prior dist-office<N>
+# and install-beta<N>* trees so repeated local builds do not eat the drive.
+# Opt out with JIANJI_CLEAN_OLD_BUILDS=0.
+if [ "${JIANJI_CLEAN_OLD_BUILDS:-1}" != 0 ]; then
+  # A refused cleanup (a locked file, a delete guard) must not fail a build
+  # whose artifacts are already written.
+  python scripts/cleanup-old-builds.py "$(cd "$out/.." && pwd)" --keep-version "$v" --temp-dir "$build_tmp" >&2 || \
+    echo "warning: old builds were not all removed; run scripts/cleanup-old-builds.py again." >&2
+fi

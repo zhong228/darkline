@@ -620,7 +620,7 @@ ocr-models-stopped = 다운로드가 중지됨(curl { $code })
 ocr-models-no-curl = curl이 설치되어 있지 않습니다
 ocr-models-damaged = 손상된 파일을 받음
 link-not-opened = { $address } (열지 않음)
-open-dialog-title = PDF 열기
+open-dialog-title = 파일 열기
 key-ctrl = Ctrl
 key-alt = Alt
 print-orientation = 인쇄 방향 선택
@@ -781,7 +781,7 @@ sys-resize-window = 창 크기 조정
 sys-power-off = 전원 끄기
 sys-terminal = 터미널
 sys-workspaces = 작업 공간
-about-tagline = 빠른 무료 네이티브 PDF 리더.
+about-tagline = 빠르고 무료인 로컬 Word, Excel, PDF 오피스 제품군.
 about-version = 버전 { $version }
 about-copy-version = 버전 복사
 about-copied = 복사됨
@@ -1422,8 +1422,8 @@ agents-try-again = 다시 시도
 agents-stop-menu = 에이전트 중단
 agents-resume-menu = 에이전트 재개
 setup-title = { $name } 설치 프로그램
-setup-tagline = 빠른 PDF 리더
-desktop-generic-name = PDF 리더
+setup-tagline = 문서 · 스프레드시트 · PDF
+desktop-generic-name = 오피스 제품군
 setup-install = 설치
 setup-uninstall = 제거
 setup-try-again = 다시 시도
@@ -3143,3 +3143,52 @@ scan-edit-size = Size (pt, blank = match original)
 
 office-new-doc = 새 Word 문서
 office-new-sheet = 새 Excel 통합 문서
+office-new-pdf = 새 PDF 문서
+
+# The Home hub (start.rs): the first screen, in every language.
+
+# The Home hub (start.rs): the first screen, in every language.
+hub-seal = 극
+hub-tagline = 문서 · 스프레드시트 · PDF
+hub-home = 홈
+hub-docs = Word 문서
+hub-sheets = 스프레드시트
+hub-pdfs = PDF 문서
+hub-open-local = 로컬 파일 열기
+hub-new-document = 새 문서
+hub-new = 새로 만들기
+hub-open = 열기
+hub-search = 최근 문서 검색…
+hub-new-word = 새 Word 문서
+hub-new-sheet = 새 스프레드시트
+hub-new-pdf = 새 PDF 문서
+hub-new-word-about = docx · 완전한 레이아웃
+hub-new-sheet-about = xlsx · 수식과 차트
+hub-new-pdf-about = 주석 · 편집 · OCR
+hub-recent = 최근 문서
+hub-results = 검색 결과
+hub-open-link = 로컬 파일 열기 ›
+hub-no-recent = 최근 문서가 없습니다
+hub-no-recent-about = 새로 만들기나 열기를 누르거나 파일을 창으로 끌어다 놓으세요
+hub-no-match = 일치하는 파일이 없습니다
+hub-no-match-about = 다른 말을 해 보거나 열기로 디스크에서 선택하세요
+hub-note = 로컬 오프라인 · 파일은 이 컴퓨터에만 저장됩니다
+hub-actions = 빠른 작업
+hub-action-open = 로컬 파일 열기
+hub-action-merge = PDF 병합
+hub-action-new-pdf = 새 PDF 문서
+hub-shortcuts = 단축키
+hub-shortcut-new = 새 문서
+hub-shortcut-open = 파일 열기
+hub-shortcut-tabs = 탭 전환
+hub-shortcut-save = 저장
+hub-today = 오늘
+hub-yesterday = 어제
+hub-days-ago = { $days }일 전
+hub-months-ago = { $months }개월 전
+hub-foot = 로컬 오피스 스위트
+
+# System tray (src/tray.rs)
+tray-show = 창 표시
+tray-quit = 종료
+window-always-on-top = 창 항상 맨 위에

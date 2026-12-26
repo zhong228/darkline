@@ -47,20 +47,83 @@ pub struct Boot {
     /// The window as the session left it, and the view last used (`session::LastView`).
     pub window: Option<crate::session::SavedWindow>,
     pub view: Option<crate::session::LastView>,
+    /// Word/Excel files named on the command line (or by a double-clicked file
+    /// association). They belong to the embedded editors, never to the PDF
+    /// reader's boot-time preload, so they are handed to `App::pending_office`.
+    pub office_files: Vec<PathBuf>,
 }
 
 static BOOT: OnceLock<Boot> = OnceLock::new();
 /// The size the window opens at: the session's, read in `start`.
 static WINDOW_SIZE: OnceLock<(f32, f32)> = OnceLock::new();
 
-/// The window's size as it opens: as the session left it, else `WINDOW`.
+/// Usable desktop work area in logical points, before Rune has made a window.
+///
+/// The height a window may use is smaller than the screen: the taskbar and the
+/// window frame come out of it. Opening a window taller than that left its
+/// bottom edge below the screen on laptops, so the initial size is clamped to
+/// this area and, with no saved place, centred inside it.
+fn work_area_points() -> Option<(f32, f32)> {
+    #[cfg(windows)]
+    {
+        #[repr(C)]
+        struct Rect { left: i32, top: i32, right: i32, bottom: i32 }
+        unsafe extern "system" {
+            fn SystemParametersInfoW(action: u32, param: u32, pv_param: *mut Rect, win_ini: u32) -> i32;
+            fn GetDpiForSystem() -> u32;
+            fn IsProcessDPIAware() -> i32;
+        }
+        let mut rect = std::mem::MaybeUninit::<Rect>::uninit();
+        // SPI_GETWORKAREA
+        if unsafe { SystemParametersInfoW(0x0030, 0, rect.as_mut_ptr(), 0) } == 0 {
+            return None;
+        }
+        let r = unsafe { rect.assume_init() };
+        let mut w = (r.right - r.left) as f32;
+        let mut h = (r.bottom - r.top) as f32;
+        // A DPI-aware process is given physical pixels; Rune's window size is in
+        // logical points. DPI-unaware processes already get virtualized points.
+        if unsafe { IsProcessDPIAware() } != 0 {
+            let dpi = unsafe { GetDpiForSystem() } as f32;
+            if dpi > 0.0 {
+                w *= 96.0 / dpi;
+                h *= 96.0 / dpi;
+            }
+        }
+        (w >= 480.0 && h >= 360.0).then_some((w, h))
+    }
+    #[cfg(not(windows))]
+    {
+        let d = rune::displays().into_iter().find(|d| d.primary)?;
+        let (_, (w, h)) = d.logical_work_area()?;
+        (w >= 480.0 && h >= 360.0).then_some((w, h))
+    }
+}
+
+/// The window's size as it opens: as the session left it, else `WINDOW`, clamped
+/// to the desktop work area so the bottom edge never falls off the screen.
 pub fn window_size() -> (f32, f32) {
-    WINDOW_SIZE.get().copied().unwrap_or(crate::WINDOW)
+    let (mut w, mut h) = WINDOW_SIZE.get().copied().unwrap_or(crate::WINDOW);
+    if let Some((aw, ah)) = work_area_points() {
+        w = w.min((aw - 48.0).max(480.0));
+        h = h.min((ah - 64.0).max(360.0));
+    }
+    (w, h)
 }
 
 /// Where the window reopens: as the session left it (`rune::App::window_placement`).
+///
+/// A size saved on a bigger screen or at another DPI is discarded so the window
+/// opens centred and fully visible instead of hanging off the bottom edge.
 pub fn placement() -> Option<rune::WindowPlacement> {
-    get()?.window.map(|w| w.placement())
+    let p = get()?.window.map(|w| w.placement())?;
+    if let Some((aw, ah)) = work_area_points() {
+        let (w, h) = p.logical_content_size();
+        if w > aw - 24.0 || h > ah - 32.0 {
+            return None;
+        }
+    }
+    Some(p)
 }
 static WAKER: Mutex<Option<rune::Waker>> = Mutex::new(None);
 
@@ -168,6 +231,14 @@ pub fn start(session_on: bool) {
     }
     let view = sess.as_ref().and_then(|s| s.view.clone());
     let sidebar = sess.as_ref().is_some_and(|s| s.sidebar);
+    // Word and Excel files are not PDFs: keep them out of the PDF preload and
+    // hand them to the embedded editors once the window is up. File-association
+    // double-clicks and `app.exe -- "doc.docx"` arrive here.
+    #[cfg(feature = "office")]
+    let (office_files, args): (Vec<PathBuf>, Vec<PathBuf>) = args.into_iter()
+        .partition(|a| crate::office::Kind::for_path(a).is_some());
+    #[cfg(not(feature = "office"))]
+    let office_files: Vec<PathBuf> = Vec::new();
     let (mut tabs, active) = plan(sess.as_ref(), args, view.as_ref());
     let renderer = Arc::new(crate::background::page_renderer(RENDER_BUDGET));
     let (tx, rx) = channel();
@@ -183,7 +254,7 @@ pub fn start(session_on: bool) {
     let sync_two = sess.as_ref().is_some_and(|s| s.sync_two);
     let settings_page = sess.as_ref().map(|s| s.settings_page.clone()).unwrap_or_default();
     let (recent, recent_meta, folds, reading, tab_layout, tab_groups) = sess.map(|s| (s.recent, s.recent_meta, s.folds, s.reading, s.tab_layout, s.tab_groups)).unwrap_or_default();
-    let _ = BOOT.set(Boot { tab_layout, tab_groups, renderer, tx, rx: Mutex::new(Some(rx)), tabs: Mutex::new(tabs), active, sidebar, sidebar_panel, recent, recent_meta, folds, reading, split, sync_two, settings_page, window, view });
+    let _ = BOOT.set(Boot { tab_layout, tab_groups, renderer, tx, rx: Mutex::new(Some(rx)), tabs: Mutex::new(tabs), active, sidebar, sidebar_panel, recent, recent_meta, folds, reading, split, sync_two, settings_page, window, view, office_files });
 }
 
 /// The tabs a launch shows, in order, and the one in front: the session's (none when they don't

@@ -563,7 +563,21 @@ pub fn tool(id: &str) -> Option<&'static Command> {
 // ---- Actions that live nowhere else ----
 
 pub fn open_dialog(tx: &mut Tx) {
-    let options = FileDialogOptions { title: t::open_dialog_title().into(), ..Default::default() }.filter("PDF", &["pdf"]);
+    // Every kind of file the app reads, in one dialog: a Word file opens in
+    // the Word editor, a spreadsheet in the spreadsheet editor, a PDF in the
+    // reader, and each in its own tab of this one window.
+    #[cfg(feature = "office")]
+    let options = FileDialogOptions { title: t::open_dialog_title().into(), ..Default::default() }
+        // The first filter is the one Windows shows by default: listing every
+        // supported format there makes Word and Excel files visible right away
+        // instead of showing only PDFs until the user changes the drop-down.
+        .filter("所有支持的文件", &["pdf", "docx", "doc", "docm", "dot", "dotx", "dotm", "rtf", "odt", "fodt", "txt", "xlsx", "xls", "xlsm", "xlt", "xltx", "xltm", "ods", "fods", "csv"])
+        .filter("PDF 文档", &["pdf"])
+        .filter("Word 文档", &["docx", "doc", "docm", "rtf", "odt", "txt"])
+        .filter("Excel 表格", &["xlsx", "xls", "xlsm", "csv", "ods"]);
+    #[cfg(not(feature = "office"))]
+    let options = FileDialogOptions { title: t::open_dialog_title().into(), ..Default::default() }
+        .filter("PDF", &["pdf"]);
     crate::files::ask_open(tx, options, |s: &mut App, paths, _tx| {
         for p in paths {
             s.open_path(p);
@@ -1188,6 +1202,9 @@ fn table() -> Vec<Command> {
         list.push(plain("File", msg::OFFICE_NEW_SHEET, |s, tx| {
             let _ = crate::office::open_tab(s, crate::office::Kind::Sheet, tx);
         }).id_("office-new-sheet"));
+        list.push(plain("File", msg::OFFICE_NEW_PDF, |s, _tx| {
+            crate::start::new_blank(s);
+        }).id_("office-new-pdf"));
     }
     list
 }
@@ -1250,6 +1267,17 @@ mod tests {
             let c = by_id(id).unwrap();
             assert!(c.in_palette() && matches!(c.title, Title::Msg(m) if m.english().contains("form field")), "{id}");
             assert_eq!((c.layer(), c.default_keys()), (Layer::FormField, same(keys)));
+        }
+    }
+
+    /// The three kinds the app opens, each with a command the home screen's
+    /// left rail and quick cards both name: Word, Excel and PDF.
+    #[cfg(feature = "office")]
+    #[test]
+    fn every_new_document_kind_has_a_command() {
+        for id in ["office-new-doc", "office-new-sheet", "office-new-pdf"] {
+            let c = by_id(id).unwrap_or_else(|| panic!("the {id} command"));
+            assert!(c.action.is_some(), "{id} has no action");
         }
     }
 

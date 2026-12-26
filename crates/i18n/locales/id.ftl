@@ -620,7 +620,7 @@ ocr-models-stopped = unduhan terhenti (curl { $code })
 ocr-models-no-curl = curl tidak terpasang
 ocr-models-damaged = file yang diterima rusak
 link-not-opened = { $address } (tidak dibuka)
-open-dialog-title = Buka PDF
+open-dialog-title = Buka berkas
 key-ctrl = Ctrl
 key-alt = Alt
 print-orientation = Pilih orientasi cetak
@@ -781,7 +781,7 @@ sys-resize-window = Ubah ukuran jendela
 sys-power-off = Matikan
 sys-terminal = Terminal
 sys-workspaces = Ruang kerja
-about-tagline = Pembaca PDF yang cepat, gratis, dan native.
+about-tagline = Paket Office lokal yang cepat dan gratis untuk Word, Excel, dan PDF.
 about-version = Versi { $version }
 about-copy-version = Salin versi
 about-copied = Disalin
@@ -1422,8 +1422,8 @@ agents-try-again = Coba lagi
 agents-stop-menu = Hentikan agen
 agents-resume-menu = Lanjutkan agen
 setup-title = Penyiapan { $name }
-setup-tagline = Pembaca PDF yang cepat
-desktop-generic-name = Pembaca PDF
+setup-tagline = Dokumen · Lembar kerja · PDF
+desktop-generic-name = Paket Office
 setup-install = Instal
 setup-uninstall = Copot instalan
 setup-try-again = Coba lagi
@@ -3142,3 +3142,52 @@ scan-edit-size = Size (pt, blank = match original)
 
 office-new-doc = Dokumen Word Baru
 office-new-sheet = Buku Kerja Excel Baru
+office-new-pdf = Dokumen PDF Baru
+
+# The Home hub (start.rs): the first screen, in every language.
+
+# The Home hub (start.rs): the first screen, in every language.
+hub-seal = 極
+hub-tagline = Teks · Spreadsheet · PDF
+hub-home = Beranda
+hub-docs = Dokumen Word
+hub-sheets = Spreadsheet
+hub-pdfs = Dokumen PDF
+hub-open-local = Buka berkas lokal
+hub-new-document = Dokumen baru
+hub-new = Baru
+hub-open = Buka
+hub-search = Cari di berkas terbaru…
+hub-new-word = Dokumen Word baru
+hub-new-sheet = Spreadsheet baru
+hub-new-pdf = Dokumen PDF baru
+hub-new-word-about = docx · tata letak lengkap
+hub-new-sheet-about = xlsx · rumus dan grafik
+hub-new-pdf-about = Beri anotasi · Sunting · OCR
+hub-recent = Berkas terbaru
+hub-results = Hasil pencarian
+hub-open-link = Buka berkas lokal ›
+hub-no-recent = Belum ada berkas terbaru
+hub-no-recent-about = Pilih Baru atau Buka untuk memulai, atau seret berkas ke jendela
+hub-no-match = Tidak ada berkas yang cocok
+hub-no-match-about = Coba kata lain, atau gunakan Buka untuk memilih berkas
+hub-note = Lokal dan luring · berkas tetap di komputer ini
+hub-actions = Tindakan cepat
+hub-action-open = Buka berkas lokal
+hub-action-merge = Gabungkan PDF
+hub-action-new-pdf = Dokumen PDF baru
+hub-shortcuts = Pintasan
+hub-shortcut-new = dokumen baru
+hub-shortcut-open = buka berkas
+hub-shortcut-tabs = ganti tab
+hub-shortcut-save = simpan
+hub-today = Hari ini
+hub-yesterday = Kemarin
+hub-days-ago = { $days } hari lalu
+hub-months-ago = { $months } bulan lalu
+hub-foot = rangkaian kantor lokal dan luring
+
+# System tray (src/tray.rs)
+tray-show = Tampilkan jendela
+tray-quit = Keluar
+window-always-on-top = Jendela selalu di atas

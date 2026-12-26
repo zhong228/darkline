@@ -39,6 +39,8 @@ const SIDE: f32 = 24.0;
 pub struct Start {
     /// The pointer is on the maker's wordmark: it shows stronger.
     maker_hover: bool,
+    /// What the person is looking for among their files, in the hub's search.
+    pub query: rune::TextEdit,
 }
 
 /// The start screen, `top` over it (a split's chooser: the open tabs and This Document).
@@ -92,10 +94,37 @@ fn content_h(s: &App, k: &Kit, w: f32) -> f32 {
 
 // ---- Three-pane Office Hub (initial concept, 2026-12-25) ----
 
+/// The window width the hub's rail beside the files needs before it is worth
+/// showing: under it, that room goes to the files instead.
+const RAIL_MIN: f32 = 920.0;
+/// The rail's own width.
+const RAIL_W: f32 = 196.0;
+
+/// The new-document menu, under the button `at`.
+///
+/// "New" means a document, a spreadsheet or a PDF, and one button cannot be
+/// right every time: the menu says which one, and picks it.
+fn new_menu(s: &mut App, _tx: &mut Tx, at: &str) {
+    use crate::own_menu::{At, Item, Row};
+    let rows = vec![
+        Row::Item(Item::new("hub-new-doc", t::hub_new_word())),
+        Row::Item(Item::new("hub-new-sheet", t::hub_new_sheet())),
+        Row::Item(Item::new("hub-new-pdf", t::hub_new_pdf())),
+    ];
+    crate::own_menu::open(s, t::hub_new(), rows, At::Under(at.into()), |s, id, tx| {
+        let cmd = match id {
+            "hub-new-doc" => "office-new-doc",
+            "hub-new-sheet" => "office-new-sheet",
+            _ => "office-new-pdf",
+        };
+        if let Some(c) = crate::commands::by_id(cmd) { c.run(s, tx); }
+    });
+}
+
 /// WPS-style Home: high-end, full-bleed, three-column workspace.
 /// Left navigation mirrors WPS's fixed entries; the centre holds search,
-/// quick-create cards and date-grouped recent documents; the right holds
-/// practical shortcuts. All document types share the same window tab strip.
+/// quick-create cards and recent documents; the right holds quick actions and
+/// the shortcuts. All document types share the same window tab strip.
 fn hub(s: &App, k: &Kit, top: Option<El>) -> El {
     let c = &k.c;
     let red = Color { r: 0.725, g: 0.231, b: 0.169, a: 1.0 };
@@ -106,13 +135,21 @@ fn hub(s: &App, k: &Kit, top: Option<El>) -> El {
     let canvas = Color { r: 0.984, g: 0.988, b: 0.994, a: 1.0 };
     let white = Color { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
 
+    // The hub's own width, as it was laid out last. The rail beside the files
+    // needs room of its own; a narrow window gives that room to the files.
+    // The window's size is the fallback, for the first frame, before the hub
+    // has been laid out at all.
+    let laid = rune::memo::layout_with("hub", |r: [f32; 4]| r[2]).unwrap_or(0.0);
+    let width = if laid > 1.0 { laid } else { crate::boot::window_size().0 };
+    let rail = width >= RAIL_MIN;
+
     let badge = |ch: &'static str, ink: Color, size: f32| {
         el().size(size, size).radius((size * 0.24) as f32).fill(ink.alpha(0.12)).center()
             .child(text(ch).font(rune::TextStyle::new(size * 0.46, 700.0)).color(ink))
     };
 
-    let nav = |label: &'static str, mark: Option<(&'static str, Color)>, id: Option<&'static str>, active: bool| {
-        let mut e = row().key(format!("hub-nav-{label}")).gap(11.0).center_y()
+    let nav = |key: &'static str, label: &'static str, mark: Option<(&'static str, Color)>, id: Option<&'static str>, active: bool| {
+        let mut e = row().key(format!("hub-nav-{key}")).gap(11.0).center_y()
             .px(14.0).py(9.5).radius(8.0).cursor(Cursor::Pointer);
         if active { e = e.fill(red_soft); }
         if let Some((ch, ink)) = mark {
@@ -136,25 +173,29 @@ fn hub(s: &App, k: &Kit, top: Option<El>) -> El {
         .fill(white)
         .child(row().gap(10.0).center_y().px(10.0).pb(14.0)
             .child(el().size(30.0, 30.0).radius(9.0).fill(red).center()
-                .child(text("极").font(rune::TextStyle::new(16.0, 700.0)).color(Color::WHITE)))
+                .child(text(t::hub_seal()).font(rune::TextStyle::new(16.0, 700.0)).color(Color::WHITE)))
             .child(col().gap(1.0)
                 .child(text(brand::NAME).font(rune::TextStyle::new(14.0, 700.0)).color(c.text_strong))
-                .child(text("文字 · 表格 · PDF").font(k.ty.small).color(c.text_faint))))
-        .child(el().radius(9.0).fill(red).px(14.0).py(9.0).cursor(Cursor::Pointer)
-            .on_press(|s: &mut App, tx: &mut Tx| {
-                if let Some(cmd) = crate::commands::by_id("office-new-doc") { cmd.run(s, tx); }
-            })
-            .child(text("＋   新建文档").font(rune::TextStyle::new(13.0, 600.0)).color(Color::WHITE)))
+                .child(text(t::hub_tagline()).font(k.ty.small).color(c.text_faint))))
+        // WPS's left rail starts with the new-document button; it opens a menu,
+        // because "new" means a document, a spreadsheet or a PDF, and the
+        // button cannot be right every time.
+        .child(el().key("hub-new").radius(9.0).fill(red).px(14.0).py(9.0).cursor(Cursor::Pointer)
+            .on_press(|s: &mut App, tx: &mut Tx| new_menu(s, tx, "hub-new"))
+            .child(row().gap(7.0).center_y()
+                .child(rune::icon(&ic::PLUS, 14.0).color(Color::WHITE))
+                .child(text(t::hub_new_document()).font(rune::TextStyle::new(13.0, 600.0)).color(Color::WHITE))))
         .child(col().gap(3.0)
-            .child(nav("首页", None, None, true))
-            .child(nav("文字文档", Some(("W", blue)), Some("office-new-doc"), false))
-            .child(nav("表格工作簿", Some(("X", green)), Some("office-new-sheet"), false))
-            .child(nav("打开本地文件", None, None, false)
+            .child(nav("home", t::hub_home(), None, None, true))
+            .child(nav("doc", t::hub_docs(), Some(("W", blue)), Some("office-new-doc"), false))
+            .child(nav("sheet", t::hub_sheets(), Some(("X", green)), Some("office-new-sheet"), false))
+            .child(nav("pdf", t::hub_pdfs(), Some(("P", pdf_ink)), Some("office-new-pdf"), false))
+            .child(nav("open", t::hub_open_local(), None, None, false)
                 .on_press(|_: &mut App, tx: &mut Tx| crate::commands::open_dialog(tx))))
         .child(el().grow(1.0))
         .child(col().gap(4.0).px(10.0)
             .child(el().h(1.0).fill(c.border_muted))
-            .child(text("本地离线存储 · 文件仅保存在本机").font(k.ty.small).color(c.text_faint)));
+            .child(text(t::hub_note()).font(k.ty.small).color(c.text_faint).wrap()));
 
     let quick_card = |key: &'static str, ch: &'static str, ink: Color, title: &'static str, sub: &'static str, id: Option<&'static str>| {
         let mut e = col().key(key).gap(8.0).px(16.0).py(15.0)
@@ -185,66 +226,136 @@ fn hub(s: &App, k: &Kit, top: Option<El>) -> El {
             .and_then(|t| t.elapsed().ok())
             .map(|d| {
                 let days = d.as_secs() / 86400;
-                if days == 0 { "今天".to_string() }
-                else if days == 1 { "昨天".to_string() }
-                else if days < 30 { format!("{days} 天前") }
-                else { format!("{} 个月前", days / 30) }
+                if days == 0 { t::hub_today().to_string() }
+                else if days == 1 { t::hub_yesterday().to_string() }
+                else if days < 30 { t::hub_days_ago(days) }
+                else { t::hub_months_ago(days / 30) }
             })
             .unwrap_or_default();
         let open = p.clone();
+        // A PDF shows its first page; a Word file or a spreadsheet has none to
+        // show, and says what it is with its badge instead.
+        let mark: El = match s.recents.thumb(p) {
+            Some(px) => el().size(26.0, 34.0).radius(3.0).fill(Color::WHITE)
+                .clip_rounded(3.0).border(1.0, c.border_muted)
+                .child(el().size(26.0, 34.0).pixels_fit(px, SurfaceFit::Fill)),
+            None => badge(ch, ink, 26.0),
+        };
         row().key(format!("hub-recent-{i}")).gap(12.0).center_y()
-            .px(12.0).py(10.0).radius(8.0).cursor(Cursor::Pointer)
+            .px(12.0).py(8.0).radius(8.0).cursor(Cursor::Pointer)
             .on_press(move |s: &mut App, _tx: &mut Tx| s.open_path(open.clone()))
-            .child(badge(ch, ink, 24.0))
+            .child(mark)
             .child(text(name).font(rune::TextStyle::new(13.0, 550.0)).color(c.text_base).truncate_middle().grow(1.0))
             .child(text(dir).font(k.ty.small).color(c.text_faint).truncate_middle())
             .child(text(when).font(k.ty.small).color(c.text_faint))
     }).collect();
 
-    let centre = col().key("hub-main").grow(1.0).h_full().px(30.0).py(22.0)
+    // The search: what the person is looking for, among the files they have
+    // opened. It filters the list below it as they type.
+    let query = s.start.query.text.trim().to_lowercase();
+    let searching = !query.is_empty();
+    let empty = s.recent.is_empty();
+    let shown: Vec<El> = if query.is_empty() {
+        recent_rows
+    } else {
+        s.recent.iter().take(12).enumerate()
+            .filter(|(_, p)| {
+                p.file_name().map(|n| n.to_string_lossy().to_lowercase().contains(&query))
+                    .unwrap_or(false)
+            })
+            .filter_map(|(i, _)| recent_rows.get(i).cloned())
+            .collect()
+    };
+    let no_match = searching && shown.is_empty() && !empty;
+
+    let centre = col().key("hub-main").grow(1.0).min_w(0.0).h_full().px(30.0).py(22.0)
         .children(top)
         .child(row().gap(12.0).center_y()
-            .child(col().grow(1.0).radius(9.0).border(1.0, c.border_muted).fill(white).px(14.0).py(9.0)
-                .child(text("搜索文档、表格、PDF…   Ctrl+K").font(k.ty.ui).color(c.text_faint)))
-            .child(el().radius(9.0).fill(red).px(18.0).py(9.0).cursor(Cursor::Pointer)
-                .on_press(|s: &mut App, tx: &mut Tx| {
-                    if let Some(cmd) = crate::commands::by_id("office-new-doc") { cmd.run(s, tx); }
-                })
-                .child(text("新建").font(rune::TextStyle::new(13.0, 600.0)).color(Color::WHITE)))
+            .child(rune::text_input(&s.start.query, k.ty.ui)
+                .key("hub-search")
+                .single_line()
+                .label(t::hub_search().to_string())
+                .placeholder(t::hub_search().to_string(), c.text_faint)
+                // A fixed width, not a growing one: a field that grows with the
+                // window takes the column beside it off the window with it.
+                .w(420.0)
+                .px(12.0).py(8.0)
+                .radius(9.0)
+                .fill(white)
+                .border(1.0, c.border_muted)
+                .color(c.text_base)
+                .caret(c.text_base, k.selection())
+                .on_edit(|s: &mut App| &mut s.start.query))
+            .child(el().key("hub-new-main").radius(9.0).fill(red).px(18.0).py(9.0).cursor(Cursor::Pointer)
+                .on_press(|s: &mut App, tx: &mut Tx| new_menu(s, tx, "hub-new-main"))
+                .child(text(t::hub_new()).font(rune::TextStyle::new(13.0, 600.0)).color(Color::WHITE)))
             .child(el().radius(9.0).border(1.0, c.border_muted).fill(white).px(18.0).py(9.0)
                 .cursor(Cursor::Pointer)
                 .on_press(|_: &mut App, tx: &mut Tx| crate::commands::open_dialog(tx))
-                .child(text("打开").font(rune::TextStyle::new(13.0, 600.0)).color(c.text_base))))
+                .child(text(t::hub_open()).font(rune::TextStyle::new(13.0, 600.0)).color(c.text_base))))
         .child(el().h(24.0))
         .child(row().gap(12.0)
-            .child(quick_card("hub-card-doc", "W", blue, "新建文字文档", "docx · 完整排版", Some("office-new-doc")))
-            .child(quick_card("hub-card-sheet", "X", green, "新建表格工作簿", "xlsx · 公式与图表", Some("office-new-sheet")))
-            .child(quick_card("hub-card-pdf", "P", pdf_ink, "打开 PDF 文件", "批注 · 编辑 · OCR", None)))
+            .child(quick_card("hub-card-doc", "W", blue, t::hub_new_word(), t::hub_new_word_about(), Some("office-new-doc")))
+            .child(quick_card("hub-card-sheet", "X", green, t::hub_new_sheet(), t::hub_new_sheet_about(), Some("office-new-sheet")))
+            .child(quick_card("hub-card-pdf", "P", pdf_ink, t::hub_new_pdf(), t::hub_new_pdf_about(), Some("office-new-pdf"))))
         .child(el().h(26.0))
         .child(row().justify_between().center_y().pb(10.0)
-            .child(text("最近文档").font(rune::TextStyle::new(15.0, 700.0)).color(c.text_strong))
-            .child(text("打开本地文件  ›").font(k.ty.small).color(c.text_muted).cursor(Cursor::Pointer)
+            .child(text(if searching { t::hub_results() } else { t::hub_recent() })
+                .font(rune::TextStyle::new(15.0, 700.0)).color(c.text_strong))
+            .child(text(t::hub_open_link()).font(k.ty.small).color(c.text_muted).cursor(Cursor::Pointer)
                 .on_press(|_: &mut App, tx: &mut Tx| crate::commands::open_dialog(tx))))
         .child(el().h(1.0).fill(c.border_muted))
-        .child(col().gap(2.0).children(recent_rows)
-            .children(s.recent.is_empty().then(|| col().px(12.0).py(26.0)
-                .child(text("暂无最近文档").font(rune::TextStyle::new(13.5, 600.0)).color(c.text_muted))
-                .child(text("点击「新建」或「打开」开始，也可以把文件直接拖进窗口").font(k.ty.small).color(c.text_faint).pt(6.0)))))
+        .child(col().gap(2.0).children(shown)
+            .children(empty.then(|| col().px(12.0).py(26.0)
+                .child(text(t::hub_no_recent()).font(rune::TextStyle::new(13.5, 600.0)).color(c.text_muted))
+                .child(text(t::hub_no_recent_about()).font(k.ty.small).color(c.text_faint).pt(6.0))))
+            .children(no_match.then(|| col().px(12.0).py(26.0)
+                .child(text(t::hub_no_match()).font(rune::TextStyle::new(13.5, 600.0)).color(c.text_muted))
+                .child(text(t::hub_no_match_about()).font(k.ty.small).color(c.text_faint).pt(6.0)))))
         .child(el().grow(1.0));
 
-    let right = col().key("hub-right").w(210.0).h_full().px(16.0).py(22.0).gap(12.0)
-        .child(text("快捷入口").font(rune::TextStyle::new(13.0, 700.0)).color(c.text_strong))
-        .child(col().gap(8.0).radius(12.0).border(1.0, c.border_muted).fill(white).px(14.0).py(14.0)
-            .child(text("所有文件在同一个窗口以标签打开").font(k.ty.small).color(c.text_muted).wrap())
-            .child(text("Ctrl + Tab 切换标签 · Ctrl + N 新建").font(k.ty.small).color(c.text_faint).wrap())
-            .child(text("编辑自动保存到「文档\\简极Office」").font(k.ty.small).color(c.text_faint).wrap()))
+    // The rail beside the files: what can be done at once, and the keys that
+    // do it. It is the one column that gives way when the window is narrow.
+    let action = |key: &'static str, icn: &'static rune::Icon, label: &'static str, run: fn(&mut App, &mut Tx)| {
+        row().key(key).gap(10.0).center_y().px(8.0).py(7.0).radius(7.0).cursor(Cursor::Pointer)
+            .child(rune::icon(icn, 15.0).color(c.icon_muted))
+            .child(text(label).font(rune::TextStyle::new(12.5, 550.0)).color(c.text_base).grow(1.0))
+            .on_press(move |s: &mut App, tx: &mut Tx| run(s, tx))
+    };
+    let shortcut = |key: &'static str, what: &'static str| {
+        row().gap(8.0).center_y()
+            .child(el().radius(5.0).fill(c.layer_01).px(6.0).py(2.0)
+                .child(text(key).font(rune::TextStyle::new(10.5, 600.0)).color(c.text_muted)))
+            .child(text(what).font(k.ty.small).color(c.text_faint).grow(1.0).wrap())
+    };
+    let right = col().key("hub-right").w(RAIL_W).min_w(0.0).h_full().px(14.0).py(22.0).gap(10.0)
+        .child(text(t::hub_actions()).font(rune::TextStyle::new(12.5, 700.0)).color(c.text_strong))
+        .child(col().gap(2.0).radius(12.0).border(1.0, c.border_muted).fill(white).px(6.0).py(6.0)
+            .child(action("hub-act-open", &ic::OPEN_FILE, t::hub_action_open(),
+                |_: &mut App, tx: &mut Tx| crate::commands::open_dialog(tx)))
+            .child(action("hub-act-merge", &ic::COPY, t::hub_action_merge(),
+                |s: &mut App, tx: &mut Tx| {
+                    if let Some(cmd) = crate::commands::by_id("merge-pdfs") { cmd.run(s, tx); }
+                }))
+            .child(action("hub-act-new-pdf", &ic::FILE_DOCUMENT, t::hub_action_new_pdf(),
+                |s: &mut App, tx: &mut Tx| {
+                    if let Some(cmd) = crate::commands::by_id("office-new-pdf") { cmd.run(s, tx); }
+                })))
+        .child(text(t::hub_shortcuts()).font(rune::TextStyle::new(12.5, 700.0)).color(c.text_strong).pt(8.0))
+        .child(col().gap(7.0).radius(12.0).border(1.0, c.border_muted).fill(white).px(12.0).py(11.0)
+            .child(shortcut("Ctrl + N", t::hub_shortcut_new()))
+            .child(shortcut("Ctrl + O", t::hub_shortcut_open()))
+            .child(shortcut("Ctrl + Tab", t::hub_shortcut_tabs()))
+            .child(shortcut("Ctrl + S", t::hub_shortcut_save())))
         .child(el().grow(1.0))
-        .child(text("简极Office  ·  本地离线办公套件").font(k.ty.small).color(c.text_faint));
+        .child(text(format!("{} · {}", brand::NAME, t::hub_foot())).font(k.ty.small).color(c.text_faint).wrap());
 
     row().key("hub").w_full().h_full().fill(canvas)
         .child(side).child(el().w(1.0).h_full().fill(c.border_muted))
         .child(centre)
-        .child(right)
+        // The notes beside the files need room of their own; a narrow window
+        // gives it to the files instead.
+        .children(rail.then_some(right))
 }
 
 // ---- The stroke and the wordmark ----

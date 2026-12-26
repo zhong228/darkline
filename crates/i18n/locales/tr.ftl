@@ -665,7 +665,7 @@ ocr-models-stopped = indirme durdu (curl { $code })
 ocr-models-no-curl = curl yüklü değil
 ocr-models-damaged = bir dosya hasarlı geldi
 link-not-opened = { $address } (açılmadı)
-open-dialog-title = PDF Aç
+open-dialog-title = Dosya Aç
 key-ctrl = Ctrl
 key-alt = Alt
 print-orientation = Yazdırma yönünü seçin
@@ -829,7 +829,7 @@ sys-resize-window = Pencereyi Yeniden Boyutlandır
 sys-power-off = Gücü Kapat
 sys-terminal = Terminal
 sys-workspaces = Çalışma Alanları
-about-tagline = Hızlı, ücretsiz ve yerel bir PDF okuyucu.
+about-tagline = Hızlı, ücretsiz ve yerel Word, Excel ve PDF ofis paketi.
 about-version = Sürüm { $version }
 about-copy-version = Sürümü Kopyala
 about-copied = Kopyalandı
@@ -1493,8 +1493,8 @@ agents-try-again = Yeniden Dene
 agents-stop-menu = Aracıyı Durdur
 agents-resume-menu = Aracıyı Sürdür
 setup-title = { $name } Kurulumu
-setup-tagline = Hızlı bir PDF okuyucu
-desktop-generic-name = PDF Okuyucu
+setup-tagline = Belgeler · E-tablolar · PDF
+desktop-generic-name = Ofis Paketi
 setup-install = Yükle
 setup-uninstall = Kaldır
 setup-try-again = Yeniden Dene
@@ -3334,3 +3334,52 @@ scan-edit-size = Size (pt, blank = match original)
 
 office-new-doc = Yeni Word Belgesi
 office-new-sheet = Yeni Excel Çalışma Kitabı
+office-new-pdf = Yeni PDF Belgesi
+
+# The Home hub (start.rs): the first screen, in every language.
+
+# The Home hub (start.rs): the first screen, in every language.
+hub-seal = 極
+hub-tagline = Metin · Tablolar · PDF
+hub-home = Ana sayfa
+hub-docs = Word belgeleri
+hub-sheets = Tablolar
+hub-pdfs = PDF belgeleri
+hub-open-local = Yerel dosya aç
+hub-new-document = Yeni belge
+hub-new = Yeni
+hub-open = Aç
+hub-search = Son dosyalarda ara…
+hub-new-word = Yeni Word belgesi
+hub-new-sheet = Yeni tablo
+hub-new-pdf = Yeni PDF belgesi
+hub-new-word-about = docx · tam düzen
+hub-new-sheet-about = xlsx · formüller ve grafikler
+hub-new-pdf-about = Açıklama · Düzenle · OCR
+hub-recent = Son dosyalar
+hub-results = Arama sonuçları
+hub-open-link = Yerel dosya aç ›
+hub-no-recent = Son dosya yok
+hub-no-recent-about = Başlamak için Yeni veya Aç'ı seçin, ya da bir dosyayı pencereye sürükleyin
+hub-no-match = Eşleşen dosya yok
+hub-no-match-about = Başka bir kelime deneyin veya dosya seçmek için Aç'ı kullanın
+hub-note = Yerel ve çevrimdışı · dosyalar bu bilgisayarda kalır
+hub-actions = Hızlı işlemler
+hub-action-open = Yerel dosya aç
+hub-action-merge = PDF'leri birleştir
+hub-action-new-pdf = Yeni PDF belgesi
+hub-shortcuts = Kısayollar
+hub-shortcut-new = yeni belge
+hub-shortcut-open = dosya aç
+hub-shortcut-tabs = sekme değiştir
+hub-shortcut-save = kaydet
+hub-today = Bugün
+hub-yesterday = Dün
+hub-days-ago = { $days } gün önce
+hub-months-ago = { $months } ay önce
+hub-foot = yerel çevrimdışı ofis paketi
+
+# System tray (src/tray.rs)
+tray-show = Pencereyi göster
+tray-quit = Çık
+window-always-on-top = Pencereyi üstte tut

@@ -620,7 +620,7 @@ ocr-models-stopped = 下载已停止（curl { $code }）
 ocr-models-no-curl = 未安装 curl
 ocr-models-damaged = 收到的文件已损坏
 link-not-opened = 未打开：{ $address }
-open-dialog-title = 打开 PDF
+open-dialog-title = 打开文件
 key-ctrl = Ctrl
 key-alt = Alt
 print-orientation = 选择打印方向
@@ -781,7 +781,7 @@ sys-resize-window = 调整窗口大小
 sys-power-off = 关机
 sys-terminal = 终端
 sys-workspaces = 工作区
-about-tagline = 快速、免费的原生 PDF 阅读器。
+about-tagline = 快速、免费的本地 Word、Excel 与 PDF 办公套件。
 about-version = 版本 { $version }
 about-copy-version = 拷贝版本号
 about-copied = 已拷贝
@@ -1422,8 +1422,8 @@ agents-try-again = 重试
 agents-stop-menu = 停止智能体
 agents-resume-menu = 继续智能体
 setup-title = { $name } 安装程序
-setup-tagline = 快速的 PDF 阅读器
-desktop-generic-name = PDF 阅读器
+setup-tagline = 文字 · 表格 · PDF 一体办公
+desktop-generic-name = 办公套件
 setup-install = 安装
 setup-uninstall = 卸载
 setup-try-again = 重试
@@ -3126,3 +3126,52 @@ scan-edit-size = 字号（磅，留空=与原字一致）
 
 office-new-doc = 新建 Word 文档
 office-new-sheet = 新建 Excel 表格
+office-new-pdf = 新建 PDF 文档
+
+# The Home hub (start.rs): the first screen, in every language.
+
+# The Home hub (start.rs): the first screen, in every language.
+hub-seal = 极
+hub-tagline = 文字 · 表格 · PDF
+hub-home = 首页
+hub-docs = 文字文档
+hub-sheets = 表格工作簿
+hub-pdfs = PDF 文档
+hub-open-local = 打开本地文件
+hub-new-document = 新建文档
+hub-new = 新建
+hub-open = 打开
+hub-search = 搜索最近文档…
+hub-new-word = 新建文字文档
+hub-new-sheet = 新建表格工作簿
+hub-new-pdf = 新建 PDF 文档
+hub-new-word-about = docx · 完整排版
+hub-new-sheet-about = xlsx · 公式与图表
+hub-new-pdf-about = 批注 · 编辑 · OCR
+hub-recent = 最近文档
+hub-results = 搜索结果
+hub-open-link = 打开本地文件 ›
+hub-no-recent = 暂无最近文档
+hub-no-recent-about = 点击「新建」或「打开」开始，也可以把文件直接拖进窗口
+hub-no-match = 没有匹配的文件
+hub-no-match-about = 换个词试试，或用「打开」从磁盘选择文件
+hub-note = 本地离线存储 · 文件仅保存在本机
+hub-actions = 快捷操作
+hub-action-open = 打开本地文件
+hub-action-merge = 合并 PDF
+hub-action-new-pdf = 新建 PDF 文档
+hub-shortcuts = 快捷键
+hub-shortcut-new = 新建文档
+hub-shortcut-open = 打开文件
+hub-shortcut-tabs = 切换标签
+hub-shortcut-save = 保存
+hub-today = 今天
+hub-yesterday = 昨天
+hub-days-ago = { $days } 天前
+hub-months-ago = { $months } 个月前
+hub-foot = 本地离线办公套件
+
+# System tray (src/tray.rs)
+tray-show = 显示主窗口
+tray-quit = 退出
+window-always-on-top = 窗口置顶

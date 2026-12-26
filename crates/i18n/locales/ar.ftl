@@ -761,7 +761,7 @@ ocr-models-stopped = توقف التنزيل (curl { $code })
 ocr-models-no-curl = curl غير مثبّت
 ocr-models-damaged = وصل ملف تالفًا
 link-not-opened = { $address } (لم يُفتح)
-open-dialog-title = فتح PDF
+open-dialog-title = فتح ملف
 key-ctrl = Ctrl
 key-alt = Alt
 print-orientation = اختر اتجاه الطباعة
@@ -929,7 +929,7 @@ sys-resize-window = تغيير حجم النافذة
 sys-power-off = إيقاف التشغيل
 sys-terminal = الطرفية
 sys-workspaces = مساحات العمل
-about-tagline = قارئ PDF سريع ومجاني ومدمج مع النظام.
+about-tagline = حزمة مكتبية محلية سريعة ومجانية لـ Word و Excel و PDF.
 about-version = الإصدار { $version }
 about-copy-version = نسخ الإصدار
 about-copied = تم النسخ
@@ -1660,8 +1660,8 @@ agents-try-again = إعادة المحاولة
 agents-stop-menu = إيقاف الوكيل
 agents-resume-menu = استئناف الوكيل
 setup-title = إعداد { $name }
-setup-tagline = قارئ PDF سريع
-desktop-generic-name = قارئ PDF
+setup-tagline = مستندات · جداول بيانات · PDF
+desktop-generic-name = حزمة مكتبية
 setup-install = تثبيت
 setup-uninstall = إلغاء التثبيت
 setup-try-again = إعادة المحاولة
@@ -3693,3 +3693,52 @@ scan-edit-size = Size (pt, blank = match original)
 
 office-new-doc = مستند Word جديد
 office-new-sheet = مصنف Excel جديد
+office-new-pdf = مستند PDF جديد
+
+# The Home hub (start.rs): the first screen, in every language.
+
+# The Home hub (start.rs): the first screen, in every language.
+hub-seal = 極
+hub-tagline = نصوص · جداول · PDF
+hub-home = الرئيسية
+hub-docs = مستندات Word
+hub-sheets = جداول البيانات
+hub-pdfs = مستندات PDF
+hub-open-local = فتح ملف محلي
+hub-new-document = مستند جديد
+hub-new = جديد
+hub-open = فتح
+hub-search = ابحث في الملفات الأخيرة…
+hub-new-word = مستند Word جديد
+hub-new-sheet = جدول بيانات جديد
+hub-new-pdf = مستند PDF جديد
+hub-new-word-about = docx · تنسيق كامل
+hub-new-sheet-about = xlsx · صيغ ورسوم بيانية
+hub-new-pdf-about = تعليق · تحرير · OCR
+hub-recent = الملفات الأخيرة
+hub-results = نتائج البحث
+hub-open-link = فتح ملف محلي ›
+hub-no-recent = لا توجد ملفات حديثة
+hub-no-recent-about = اختر «جديد» أو «فتح» للبدء، أو اسحب ملفًا إلى النافذة
+hub-no-match = لا توجد ملفات مطابقة
+hub-no-match-about = جرّب كلمة أخرى، أو استخدم «فتح» لاختيار ملف
+hub-note = محلي دون اتصال · تبقى الملفات على هذا الجهاز
+hub-actions = إجراءات سريعة
+hub-action-open = فتح ملف محلي
+hub-action-merge = دمج ملفات PDF
+hub-action-new-pdf = مستند PDF جديد
+hub-shortcuts = اختصارات
+hub-shortcut-new = مستند جديد
+hub-shortcut-open = فتح ملف
+hub-shortcut-tabs = تبديل علامة التبويب
+hub-shortcut-save = حفظ
+hub-today = اليوم
+hub-yesterday = أمس
+hub-days-ago = قبل { $days } يومًا
+hub-months-ago = قبل { $months } شهرًا
+hub-foot = حزمة مكتبية محلية دون اتصال
+
+# System tray (src/tray.rs)
+tray-show = إظهار النافذة
+tray-quit = إنهاء
+window-always-on-top = إبقاء النافذة في الأعلى
