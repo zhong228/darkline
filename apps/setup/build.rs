@@ -30,11 +30,16 @@ fn main() {
     resources(&dir, &out, &name, &constant("MAKER"), &version);
 }
 
-/// `OUT_DIR/payload.zst` from `READER_SETUP_PAYLOAD` (empty without), and `SETUP_PAYLOAD_BYTES`,
-/// its files' size, for the progress bar.
+/// `OUT_DIR/payload.bin` from `READER_SETUP_PAYLOAD` (empty without), its absolute path in
+/// `target/<triple>/<profile>/setup-payload.path` for `scripts/release-windows.sh` to append,
+/// and `SETUP_PAYLOAD_BYTES`, its files' size, for the progress bar.
+///
+/// `RDRPACK2` stores each file with its own compression method: already-compressed `.zst` assets
+/// (the embedded Office bundle inside the app exe) are stored verbatim instead of being run
+/// through zstd level 19 a second time, which would take ten minutes for no gain.
 fn payload(out: &Path) {
     println!("cargo:rerun-if-env-changed=READER_SETUP_PAYLOAD");
-    let packed = out.join("payload.zst");
+    let packed = out.join("payload.bin");
     let Some(root) = std::env::var_os("READER_SETUP_PAYLOAD").filter(|v| !v.is_empty()).map(PathBuf::from) else {
         std::fs::write(&packed, b"").unwrap();
         println!("cargo:rustc-env=SETUP_PAYLOAD_BYTES=0");
@@ -43,32 +48,51 @@ fn payload(out: &Path) {
     let mut files = Vec::new();
     walk(&root, &root, &mut files);
     files.sort();
-    // zstd at its strongest with a 64 MiB window (the decoder's default limit is 128 MiB): the
-    // app (DXC inside it, already compressed) and its CLI compress to what the setup reports.
-    let mut enc = zstd::stream::Encoder::new(std::fs::File::create(&packed).unwrap(), 19).unwrap();
-    enc.long_distance_matching(true).unwrap();
-    enc.window_log(26).unwrap();
-    enc.multithread(std::thread::available_parallelism().map_or(1, |n| n.get() as u32)).unwrap();
-    enc.write_all(MAGIC).unwrap();
+    let mut file = std::fs::File::create(&packed).unwrap();
+    file.write_all(MAGIC).unwrap();
     let mut total = 0u64;
     for rel in &files {
         let path = root.join(rel);
         println!("cargo:rerun-if-changed={}", path.display());
         let data = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let name = rel.to_string_lossy().replace('\\', "/");
-        enc.write_all(&(name.len() as u32).to_le_bytes()).unwrap();
-        enc.write_all(name.as_bytes()).unwrap();
-        enc.write_all(&(data.len() as u64).to_le_bytes()).unwrap();
-        enc.write_all(&data).unwrap();
-        total += data.len() as u64;
+        let raw_size = data.len() as u64;
+        // The app exe carries the already-zstd-compressed Office bundle as a trailing payload;
+        // compressing it again at level 19 would take ~15 minutes for no meaningful gain.
+        let has_office_payload = data.len() >= 32 && &data[data.len() - 32..data.len() - 16] == OFFICE_MAGIC;
+        let stored = name.ends_with(".zst") || has_office_payload;
+        let body = if stored {
+            data
+        } else {
+            // zstd at its strongest with a 64 MiB window (the decoder's default limit is 128 MiB).
+            let mut enc = zstd::stream::Encoder::new(Vec::new(), 19).unwrap();
+            enc.long_distance_matching(true).unwrap();
+            enc.window_log(26).unwrap();
+            enc.multithread(std::thread::available_parallelism().map_or(1, |n| n.get() as u32)).unwrap();
+            enc.write_all(&data).unwrap();
+            enc.finish().unwrap()
+        };
+        file.write_all(&(name.len() as u32).to_le_bytes()).unwrap();
+        file.write_all(name.as_bytes()).unwrap();
+        file.write_all(&raw_size.to_le_bytes()).unwrap();
+        file.write_all(&(body.len() as u64).to_le_bytes()).unwrap();
+        file.write_all(&[if stored { 0u8 } else { 1u8 }]).unwrap();
+        file.write_all(&body).unwrap();
+        total += raw_size;
     }
-    enc.write_all(&0u32.to_le_bytes()).unwrap();
-    enc.finish().unwrap();
+    file.write_all(&0u32.to_le_bytes()).unwrap();
+    drop(file);
+    // `out` is `target/<triple>/<profile>/build/<pkg>-<hash>/out`; tell the release script where
+    // the payload is so it can append it to the setup exe instead of embedding it as a static.
+    let target = out.ancestors().nth(5).unwrap_or(out);
+    std::fs::write(target.join("setup-payload.path"), packed.to_string_lossy().as_bytes()).unwrap();
     println!("cargo:rustc-env=SETUP_PAYLOAD_BYTES={total}");
 }
 
-/// Must match `archive::MAGIC`.
-const MAGIC: &[u8; 8] = b"RDRPACK1";
+/// Must match `archive::MAGIC_V2`.
+const MAGIC: &[u8; 8] = b"RDRPACK2";
+/// Footer written by `scripts/office-bundle.py` (`office/bundle.rs` MAGIC).
+const OFFICE_MAGIC: &[u8; 16] = b"JIANJIOFFICEPAY2";
 
 fn walk(root: &Path, dir: &Path, files: &mut Vec<PathBuf>) {
     for e in std::fs::read_dir(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())).flatten() {

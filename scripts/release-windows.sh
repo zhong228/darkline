@@ -63,19 +63,22 @@ if [ "$(uname -m)" = "$arch" ] || { [ "$arch" = aarch64 ] && [ "$(uname -m)" = a
   "$stage/$CLI.exe" --version | tr -d '\r' | grep -qxF "$CLI $v" || { echo "$CLI.exe is not version $v." >&2; exit 1; }
 fi
 
+# Optional offline Office editors + fixed WebView2 runtime, appended as a self-extracting
+# zstd/ZIP tail to the app executable itself. Both the portable and the installed app carry
+# it, so neither download needs an extra resource pack beside it.
+if [ -n "${JIANJI_OFFICE_BUNDLE:-}" ] && [ -n "${JIANJI_WEBVIEW2_BUNDLE:-}" ]; then
+  python scripts/office-bundle.py "$stage/$APP.exe" "$JIANJI_OFFICE_BUNDLE" "$JIANJI_WEBVIEW2_BUNDLE"
+fi
 # The portable app is the app itself: a portable marker beside it makes it one.
 cp "$stage/$APP.exe" "$portable"
 # The setup: the install folder (the app, the CLI in bin, the uninstaller), packed and compressed
 # into it (apps/setup/build.rs).
 cp "$stage/$APP.exe" "$payload/"
 cp "$stage/$CLI.exe" "$payload/bin/"
-# Optional offline Office editors + fixed WebView2 runtime, appended as a
-# self-extracting ZIP tail to both the portable and the installed executable.
-if [ -n "${JIANJI_OFFICE_BUNDLE:-}" ] && [ -n "${JIANJI_WEBVIEW2_BUNDLE:-}" ]; then
-  resource="$out/$NAME-Office资源包-$v-windows-$label.zst"
-  python scripts/office-bundle.py "$portable" "$JIANJI_OFFICE_BUNDLE" "$JIANJI_WEBVIEW2_BUNDLE" "$resource"
-fi
 READER_SETUP_PAYLOAD=$(cygpath -w "$payload") cargo build --locked --profile "$PROFILE" -p reader-setup --target "$triple"
+payload_file="$TARGET/setup-payload.path"
+[ -f "$payload_file" ] || { echo "No setup payload path at $payload_file." >&2; exit 1; }
+python scripts/setup-payload.py "$bin/reader-setup.exe" "$(cat "$payload_file")"
 cp "$bin/reader-setup.exe" "$setup"
 # Installed and uninstalled as a user would, where it can run: a runner's profile, or when asked.
 if { [ "${CI:-}" = true ] || [ "${READER_VERIFY_INSTALL:-}" = 1 ]; } && { [ "$(uname -m)" = "$arch" ] || { [ "$arch" = aarch64 ] && [ "$(uname -m)" = arm64 ]; }; }; then

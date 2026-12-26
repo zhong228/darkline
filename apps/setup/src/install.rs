@@ -1,5 +1,6 @@
 //! Installing and uninstalling, shared by the window and `--silent`.
 
+use std::io::{Read, Seek, SeekFrom};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -14,8 +15,31 @@ pub const VERSION: &str = env!("SETUP_VERSION");
 pub const MAKER: &str = env!("SETUP_MAKER");
 pub const WEBSITE: &str = env!("SETUP_WEBSITE");
 
-/// The app (see `build.rs`).
-static PAYLOAD: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/payload.zst"));
+/// The payload is appended to the setup exe by `scripts/setup-payload.py` (footer + offset +
+/// length) so LLVM never has to compile a ~900 MB `include_bytes!` static.
+const PAYLOAD_MAGIC: &[u8; 16] = b"RDRSETPAYLOAD1__";
+const PAYLOAD_FOOTER: u64 = 32;
+
+fn payload() -> Option<(std::fs::File, u64)> {
+    let mut file = std::fs::File::open(std::env::current_exe().ok()?).ok()?;
+    let len = file.metadata().ok()?.len();
+    if len < PAYLOAD_FOOTER {
+        return None;
+    }
+    file.seek(SeekFrom::End(-(PAYLOAD_FOOTER as i64))).ok()?;
+    let mut footer = [0u8; 32];
+    file.read_exact(&mut footer).ok()?;
+    if &footer[..16] != PAYLOAD_MAGIC {
+        return None;
+    }
+    let offset = u64::from_le_bytes(footer[16..24].try_into().ok()?);
+    let size = u64::from_le_bytes(footer[24..32].try_into().ok()?);
+    if offset + size > len - PAYLOAD_FOOTER {
+        return None;
+    }
+    file.seek(SeekFrom::Start(offset)).ok()?;
+    Some((file, size))
+}
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const CREATE_SUSPENDED: u32 = 0x0000_0004;
@@ -171,9 +195,9 @@ impl Failure {
 
 /// Installs the app at `root` and registers it, telling `step` how far it is.
 pub fn install(root: &Path, step: &dyn Fn(Step)) -> Result<(), Failure> {
-    if PAYLOAD.is_empty() {
+    let Some((payload, size)) = payload() else {
         return Err(Failure::Empty);
-    }
+    };
     let started = Instant::now();
     log(&format!("installing {NAME} {VERSION} into {}", root.display()));
     let roots = [root.to_path_buf()];
@@ -193,7 +217,7 @@ pub fn install(root: &Path, step: &dyn Fn(Step)) -> Result<(), Failure> {
     let total = env!("SETUP_PAYLOAD_BYTES").parse::<u64>().unwrap_or(1).max(1);
     let mut shown = u32::MAX;
     step(Step::Copying(0.0));
-    let unpacked = crate::archive::unpack(PAYLOAD, &staging, &mut |done| {
+    let unpacked = crate::archive::unpack(payload.take(size), &staging, &mut |done| {
         let percent = (done * 100 / total) as u32;
         if percent != shown {
             shown = percent;

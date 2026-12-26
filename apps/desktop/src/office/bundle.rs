@@ -1,11 +1,12 @@
 //! Self-contained Office bundle: a zstd-compressed ZIP of the trimmed ONLYOFFICE
-//! offline editors and the fixed-version WebView2 runtime, either appended to the
-//! executable by `scripts/office-bundle.py` (portable) or shipped beside it as
-//! `<Name>-Office资源包-<version>.zst` (installed).
+//! offline editors and the fixed-version WebView2 runtime, appended to the app
+//! executable by `scripts/office-bundle.py`. Both the portable download and the
+//! installed executable carry the bundle, so installing the setup alone gives
+//! fully working Word, Excel and PDF with no extra resource pack.
 //!
-//! Windows PE ignores trailing bytes, so the portable download is still one
-//! executable. On first Office launch the bundle is unpacked once into the app's
-//! cache folder and its paths are published through the environment for
+//! Windows PE ignores trailing bytes, so each download stays one executable.
+//! On first Office launch the bundle is unpacked once into the app's cache folder
+//! beside the executable and its paths are published through the environment for
 //! `office::prepare()` and `office::office_root()`.
 
 use std::fs::{self, File};
@@ -43,7 +44,7 @@ pub fn ensure() -> Option<(PathBuf, PathBuf)> {
         return Some((office, webview));
     }
 
-    // 1) External resource pack beside the installed executable.
+    // 1) Legacy fallback: an external resource pack beside an older installed executable.
     let dir = exe.parent()?;
     if let Ok(entries) = fs::read_dir(dir) {
         for entry in entries.flatten() {
